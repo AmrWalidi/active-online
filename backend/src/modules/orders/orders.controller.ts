@@ -5,12 +5,6 @@ import { prisma } from "../../config/prisma";
 import { createOrderSchema, updateOrderStatusSchema } from "./orders.schemas";
 import { createOrderService } from "./orders.service";
 
-type StockRequest = {
-  variantId: string;
-  warehouseId: string;
-  quantity: number;
-};
-
 export async function createOrder(
   req: Request,
   res: Response,

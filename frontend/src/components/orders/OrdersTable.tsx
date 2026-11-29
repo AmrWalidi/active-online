@@ -39,6 +39,7 @@ export default function OrdersTable({
             <th>Date</th>
             <th>Total</th>
             <th>Status</th>
+            <th>Source</th>
             <th>Action</th>
           </tr>
         </thead>
@@ -58,6 +59,17 @@ export default function OrdersTable({
                   className={`order-status status-${order.status.toLowerCase()}`}
                 >
                   {statusLabels[order.status]}
+                </span>
+              </td>
+              <td>
+                <span
+                  className={
+                    order.source === "MARKETPLACE"
+                      ? "order-source-marketplace"
+                      : "order-source-manual"
+                  }
+                >
+                  {order.source === "MARKETPLACE" ? "Marketplace" : "Manual"}
                 </span>
               </td>
               <td>

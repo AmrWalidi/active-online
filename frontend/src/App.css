@@ -963,3 +963,22 @@ td strong {
     flex-direction: column;
   }
 }
+
+.order-source-marketplace,
+.order-source-manual {
+  display: inline-block;
+  padding: 5px 9px;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.order-source-marketplace {
+  color: #1d4ed8;
+  background: #dbeafe;
+}
+
+.order-source-manual {
+  color: #475569;
+  background: #f1f5f9;
+}

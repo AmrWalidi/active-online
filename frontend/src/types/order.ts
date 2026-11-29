@@ -7,6 +7,8 @@ export type OrderStatus =
   | "CANCELLED"
   | "RETURNED";
 
+export type OrderSource = "MANUAL" | "MARKETPLACE";
+
 export interface OrderStore {
   id: string;
   name: string;
@@ -35,6 +37,7 @@ export interface Order {
   orderNumber: string;
   externalOrderId?: string | null;
   customerName: string | null;
+  source: OrderSource;
   status: OrderStatus;
   currency: string;
   subtotal: string;

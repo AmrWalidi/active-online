@@ -16,6 +16,8 @@ import type { AuthUser } from "../../types/auth";
 import type { PageKey } from "../../components/layout/Sidebar";
 import type { IntegrationStore } from "../../types/integration";
 import type { Order } from "../../types/order";
+import { getIntegrationHealth } from "../../services/integrationServices";
+import type { IntegrationHealth } from "../../types/integrationHealth";
 
 interface IntegrationsPageProps {
   user: AuthUser;
@@ -35,6 +37,7 @@ export default function IntegrationsPage({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [refreshing, setRefreshing] = useState(false);
+  const [healthData, setHealthData] = useState<IntegrationHealth[]>([]);
 
   async function loadData(isRefresh = false) {
     try {
@@ -46,16 +49,18 @@ export default function IntegrationsPage({
 
       setError("");
 
-      const [storesResponse, ordersResponse] = await Promise.all([
-        getIntegrationStores(),
-        getOrders({ page: 1, limit: 100 }),
-      ]);
+      const [storesResponse, ordersResponse, healthResponse] =
+        await Promise.all([
+          getIntegrationStores(),
+          getOrders({ page: 1, limit: 100 }),
+          getIntegrationHealth(),
+        ]);
 
       setStores(storesResponse.data);
+      setHealthData(healthResponse.data);
 
-      // Only marketplace-imported orders have an externalOrderId.
       setOrders(
-        ordersResponse.data.filter((order) => Boolean(order.externalOrderId)),
+        ordersResponse.data.filter((order) => order.source === "MARKETPLACE"),
       );
     } catch (err) {
       setError(
@@ -171,6 +176,153 @@ export default function IntegrationsPage({
             </div>
           </div>
         </div>
+        <section className="integration-section">
+          <div className="integration-section-heading">
+            <h2>Synchronization health</h2>
+            <span>{healthData.length} monitored accounts</span>
+          </div>
+
+          {healthData.length === 0 ? (
+            <div className="integration-empty">
+              No integration health data available.
+            </div>
+          ) : (
+            <div className="integration-store-grid">
+              {healthData.map((item) => (
+                <div className="integration-store-card" key={item.id}>
+                  <div className="integration-store-top">
+                    <div className="integration-platform-icon">
+                      <RefreshCw size={22} />
+                    </div>
+
+                    <span
+                      className={
+                        item.failureCount > 0
+                          ? "integration-status-error"
+                          : "integration-status-active"
+                      }
+                    >
+                      {item.failureCount > 0
+                        ? "Failures recorded"
+                        : "No failures"}
+                    </span>
+                  </div>
+
+                  <h3>{item.name}</h3>
+                  <p className="integration-platform">{item.platform}</p>
+
+                  <div className="integration-store-info">
+                    <span>Successful syncs</span>
+                    <strong>{item.successCount}</strong>
+                  </div>
+
+                  <div className="integration-store-info">
+                    <span>Failed syncs</span>
+                    <strong>{item.failureCount}</strong>
+                  </div>
+
+                  <div className="integration-store-info">
+                    <span>Last successful sync</span>
+                    <strong>
+                      {formatDate(item.lastSuccessfulSync?.createdAt ?? null)}
+                    </strong>
+                  </div>
+
+                  <div className="integration-store-info">
+                    <span>Last failed sync</span>
+                    <strong>
+                      {formatDate(item.lastFailedSync?.createdAt ?? null)}
+                    </strong>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+
+        <section className="integration-section">
+          <div className="integration-section-heading">
+            <h2>Recent synchronization activity</h2>
+            <span>
+              {healthData.reduce(
+                (total, item) => total + item.recentLogs.length,
+                0,
+              )}{" "}
+              events
+            </span>
+          </div>
+
+          {healthData.every((item) => item.recentLogs.length === 0) ? (
+            <div className="integration-empty">
+              No synchronization activity recorded yet.
+            </div>
+          ) : (
+            <div className="integration-table-wrapper">
+              <table className="integration-table">
+                <thead>
+                  <tr>
+                    <th>Marketplace</th>
+                    <th>Event</th>
+                    <th>External order ID</th>
+                    <th>Result</th>
+                    <th>Message</th>
+                    <th>Date</th>
+                  </tr>
+                </thead>
+
+                <tbody>
+                  {healthData
+                    .flatMap((item) =>
+                      item.recentLogs.map((log) => ({
+                        ...log,
+                        storeName: item.name,
+                        platform: item.platform,
+                      })),
+                    )
+                    .sort(
+                      (a, b) =>
+                        new Date(b.createdAt).getTime() -
+                        new Date(a.createdAt).getTime(),
+                    )
+                    .map((log) => (
+                      <tr key={log.id}>
+                        <td>
+                          <strong>{log.storeName}</strong>
+                          <br />
+                          <span className="integration-platform">
+                            {log.platform}
+                          </span>
+                        </td>
+
+                        <td>{log.eventType}</td>
+
+                        <td>{log.externalOrderId || "—"}</td>
+
+                        <td>
+                          <span
+                            className={
+                              log.status === "SUCCESS"
+                                ? "integration-status-active"
+                                : "integration-status-error"
+                            }
+                          >
+                            {log.status}
+                          </span>
+                        </td>
+
+                        <td>{log.message || "—"}</td>
+
+                        <td>
+                          <Clock size={14} />
+                          {formatDate(log.createdAt)}
+                        </td>
+                      </tr>
+                    ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
 
         <section className="integration-section">
           <div className="integration-section-heading">

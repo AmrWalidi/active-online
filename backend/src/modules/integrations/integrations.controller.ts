@@ -3,10 +3,36 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "../../config/prisma";
 import { marketplaceOrderSchema } from "./integrations.schemas";
 import { importTrendyolOrder } from "./services/order-import.service";
+import { IntegrationSyncStatus } from "@prisma/client";
+
+async function recordSyncLog(data: {
+  storeId: string;
+  status: IntegrationSyncStatus;
+  externalOrderId?: string;
+  message?: string;
+}) {
+  try {
+    await prisma.integrationSyncLog.create({
+      data: {
+        storeId: data.storeId,
+        status: data.status,
+        eventType: "ORDER_IMPORT",
+        externalOrderId: data.externalOrderId ?? null,
+        message: data.message ?? null,
+      },
+    });
+  } catch (error) {
+    // Logging failure must not undo an already-created order.
+    console.error("Failed to record integration sync log:", error);
+  }
+}
 
 export async function receiveTrendyolOrder(req: Request, res: Response) {
+  let storeId: string | undefined;
+  let externalOrderId: string | undefined;
+
   try {
-    // 1. Verify the webhook secret.
+    // 1. Verify webhook secret.
     const expectedSecret = process.env.MARKETPLACE_WEBHOOK_SECRET;
     const receivedSecret = req.header("x-webhook-secret");
 
@@ -17,7 +43,7 @@ export async function receiveTrendyolOrder(req: Request, res: Response) {
       });
     }
 
-    // 2. Validate the incoming payload.
+    // 2. Validate payload.
     const validation = marketplaceOrderSchema.safeParse(req.body);
 
     if (!validation.success) {
@@ -29,8 +55,9 @@ export async function receiveTrendyolOrder(req: Request, res: Response) {
     }
 
     const input = validation.data;
+    externalOrderId = input.externalOrderId;
 
-    // 3. Resolve the organization from the connected Trendyol store.
+    // 3. Resolve connected store.
     const store = await prisma.store.findFirst({
       where: {
         externalStoreId: input.externalStoreId,
@@ -38,6 +65,7 @@ export async function receiveTrendyolOrder(req: Request, res: Response) {
         status: "ACTIVE",
       },
       select: {
+        id: true,
         organizationId: true,
       },
     });
@@ -49,10 +77,20 @@ export async function receiveTrendyolOrder(req: Request, res: Response) {
       });
     }
 
-    // 4. Import the order.
+    storeId = store.id;
+
+    // 4. Import order.
     const order = await importTrendyolOrder({
       organizationId: store.organizationId,
       input,
+    });
+
+    // 5. Record successful import.
+    await recordSyncLog({
+      storeId,
+      status: IntegrationSyncStatus.SUCCESS,
+      externalOrderId,
+      message: "Order imported successfully",
     });
 
     return res.status(201).json({
@@ -65,6 +103,20 @@ export async function receiveTrendyolOrder(req: Request, res: Response) {
       },
     });
   } catch (error) {
+    const errorMessage =
+      error instanceof Error ? error.message : "Unknown integration error";
+
+    // 6. Record failed import when the store is known.
+    if (storeId) {
+      await recordSyncLog({
+        storeId,
+        status: IntegrationSyncStatus.FAILED,
+        externalOrderId,
+        message: errorMessage,
+      });
+    }
+
+    // 7. Handle duplicate database records.
     if (
       error instanceof Prisma.PrismaClientKnownRequestError &&
       error.code === "P2002"
@@ -74,31 +126,30 @@ export async function receiveTrendyolOrder(req: Request, res: Response) {
         message: "This marketplace order has already been imported",
       });
     }
-    if (error instanceof Error) {
-      if (error.message === "STORE_NOT_FOUND") {
-        return res.status(404).json({
-          success: false,
-          message: "Connected Trendyol store not found",
-        });
-      }
 
-      if (error.message === "WAREHOUSE_NOT_FOUND") {
-        return res.status(409).json({
-          success: false,
-          message: "No warehouse is configured for this organization",
-        });
-      }
+    if (errorMessage === "STORE_NOT_FOUND") {
+      return res.status(404).json({
+        success: false,
+        message: "Connected Trendyol store not found",
+      });
+    }
 
-      if (
-        error.message === "CONFLICTING_SKU_PRICES" ||
-        error.message.startsWith("VARIANT_NOT_FOUND:") ||
-        error.message.startsWith("INSUFFICIENT_STOCK:")
-      ) {
-        return res.status(409).json({
-          success: false,
-          message: error.message,
-        });
-      }
+    if (errorMessage === "WAREHOUSE_NOT_FOUND") {
+      return res.status(409).json({
+        success: false,
+        message: "No warehouse is configured for this organization",
+      });
+    }
+
+    if (
+      errorMessage === "CONFLICTING_SKU_PRICES" ||
+      errorMessage.startsWith("VARIANT_NOT_FOUND:") ||
+      errorMessage.startsWith("INSUFFICIENT_STOCK:")
+    ) {
+      return res.status(409).json({
+        success: false,
+        message: errorMessage,
+      });
     }
 
     console.error("Trendyol webhook error:", error);

@@ -1,3 +1,5 @@
+import type { OrderSource } from "../types/order";
+
 export interface DashboardSummary {
   totalOrders: number;
   statusBreakdown: Record<string, number>;
@@ -26,6 +28,7 @@ export interface DashboardSummary {
   recentOrders: {
     id: string;
     orderNumber: string;
+    source: OrderSource;
     status: string;
     totalAmount: string;
     currency: string;

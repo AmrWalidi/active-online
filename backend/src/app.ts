@@ -9,6 +9,7 @@ import productRoutes from "./modules/products/products.routes";
 import warehouseRoutes from "./modules/inventory/warehouse.routes";
 import inventoryRoutes from "./modules/inventory/inventory.routes";
 import orderRoutes from "./modules/orders/orders.routes";
+import dashboardRoutes from "./modules/dashboard/dashboard.routes";
 
 const app = express();
 
@@ -44,6 +45,9 @@ app.use("/api/inventory", inventoryRoutes);
 
 // Orders
 app.use("/api/orders", orderRoutes);
+
+//dashboard
+app.use("/api/dashboard", dashboardRoutes);
 
 // Temporary RBAC verification endpoints
 app.get(

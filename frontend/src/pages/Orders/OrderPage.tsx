@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { RefreshCw } from "lucide-react";
 
 import OrdersTable from "../../components/orders/OrdersTable";
+import OrderDetails from "../../components/orders/OrderDetails";
 import { getOrders } from "../../services/orderServices";
 import type { Order, OrderStatus } from "../../types/order";
 
@@ -38,6 +39,7 @@ export default function OrdersPage({
   const [statusFilter, setStatusFilter] = useState("");
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
+  const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
 
   async function loadOrders() {
     setLoading(true);
@@ -90,9 +92,7 @@ export default function OrdersPage({
   }, [page, statusFilter]);
 
   function handleViewDetails(order: Order) {
-    alert(
-      `Order: ${order.orderNumber}\nCustomer: ${order.customerName ?? "Unknown"}`,
-    );
+    setSelectedOrderId(order.id);
   }
 
   function handleStatusFilter(value: string) {
@@ -174,6 +174,12 @@ export default function OrdersPage({
           </>
         )}
       </div>
+      {selectedOrderId && (
+        <OrderDetails
+          orderId={selectedOrderId}
+          onClose={() => setSelectedOrderId(null)}
+        />
+      )}
     </MainLayout>
   );
 }

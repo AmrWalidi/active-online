@@ -15,15 +15,23 @@ import MainLayout from "../../components/layout/MainLayout";
 import StatCard from "../../components/dashboard/StatCard";
 import OrdersTable from "../../components/dashboard/OrdersTable";
 import LowStockTable from "../../components/dashboard/LowStockTable";
+import type { PageKey } from "../../components/layout/Sidebar";
 
 import type { AuthUser } from "../../types/auth";
 
 interface DashboardPageProps {
   user: AuthUser;
   onLogout: () => void;
+  activePage: PageKey;
+  onNavigate: (page: PageKey) => void;
 }
 
-export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
+export default function DashboardPage({
+  user,
+  onLogout,
+  activePage,
+  onNavigate,
+}: DashboardPageProps) {
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -83,7 +91,12 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
     }).format(Number(value));
 
   return (
-    <MainLayout user={user} onLogout={onLogout}>
+    <MainLayout
+      user={user}
+      onLogout={onLogout}
+      activePage={activePage}
+      onNavigate={onNavigate}
+    >
       <div className="page-heading">
         <div>
           <h1>Dashboard</h1>

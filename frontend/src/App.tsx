@@ -1,7 +1,12 @@
 import { useState } from "react";
+
 import LoginPage from "./pages/LoginPage/LoginPage";
 import DashboardPage from "./pages/Dashboard/DashboardPage";
+import OrdersPage from "./pages/Orders/OrderPage";
+
 import type { AuthUser, LoginResponse } from "./types/auth";
+import type { PageKey } from "./components/layout/Sidebar";
+
 import "./App.css";
 
 function App() {
@@ -20,21 +25,43 @@ function App() {
     }
   });
 
+  const [activePage, setActivePage] = useState<PageKey>("dashboard");
+
   function handleLogin(data: LoginResponse) {
     setUser(data.user);
+    setActivePage("dashboard");
   }
 
   function handleLogout() {
     localStorage.removeItem("token");
     localStorage.removeItem("user");
     setUser(null);
+    setActivePage("dashboard");
   }
 
   if (!user) {
     return <LoginPage onLogin={handleLogin} />;
   }
 
-  return <DashboardPage user={user} onLogout={handleLogout} />;
+  if (activePage === "orders") {
+    return (
+      <OrdersPage
+        user={user}
+        onLogout={handleLogout}
+        activePage={activePage}
+        onNavigate={setActivePage}
+      />
+    );
+  }
+
+  return (
+    <DashboardPage
+      user={user}
+      onLogout={handleLogout}
+      activePage={activePage}
+      onNavigate={setActivePage}
+    />
+  );
 }
 
 export default App;

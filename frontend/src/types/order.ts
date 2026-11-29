@@ -1,0 +1,62 @@
+export type OrderStatus =
+  | "NEW"
+  | "PROCESSING"
+  | "SHIPPED"
+  | "DELIVERED"
+  | "DELAYED"
+  | "CANCELLED"
+  | "RETURNED";
+
+export interface OrderStore {
+  id: string;
+  name: string;
+  platform: string;
+}
+
+export interface OrderProduct {
+  id: string;
+  sku: string;
+  product: {
+    id: string;
+    name: string;
+  };
+}
+
+export interface OrderItem {
+  id: string;
+  quantity: number;
+  unitPrice: string;
+  lineTotal: string;
+  variant: OrderProduct;
+}
+
+export interface Order {
+  id: string;
+  orderNumber: string;
+  customerName: string | null;
+  status: OrderStatus;
+  currency: string;
+  subtotal: string;
+  totalAmount: string;
+  createdAt: string;
+  store: OrderStore;
+  items?: OrderItem[];
+}
+
+export interface OrdersResponse {
+  success: boolean;
+  data: Order[];
+  pagination?: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+  };
+  message?: string;
+}
+
+export interface OrderDetailResponse {
+  success: boolean;
+  data: Order;
+  message?: string;
+}

@@ -1,6 +1,8 @@
 import { useState } from "react";
 import LoginPage from "./pages/LoginPage/LoginPage";
+import DashboardPage from "./pages/Dashboard/DashboardPage";
 import type { AuthUser, LoginResponse } from "./types/auth";
+import "./App.css";
 
 function App() {
   const [user, setUser] = useState<AuthUser | null>(() => {
@@ -32,15 +34,7 @@ function App() {
     return <LoginPage onLogin={handleLogin} />;
   }
 
-  return (
-    <div style={{ padding: 40 }}>
-      <h1>Welcome, {user.name}</h1>
-      <p>{user.role}</p>
-      <p>{user.department ?? "No department"}</p>
-
-      <button onClick={handleLogout}>Logout</button>
-    </div>
-  );
+  return <DashboardPage user={user} onLogout={handleLogout} />;
 }
 
 export default App;

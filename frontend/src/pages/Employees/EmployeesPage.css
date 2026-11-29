@@ -1,0 +1,281 @@
+.employees-page {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.employees-page .page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+}
+
+.employees-page .page-header h1 {
+  margin: 0 0 6px;
+  font-size: 26px;
+}
+
+.employees-page .page-header p {
+  margin: 0;
+  color: var(--text-secondary);
+}
+
+.refresh-button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  background: var(--surface-color);
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.refresh-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.employee-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.employees-card {
+  padding: 20px;
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  background: var(--surface-color);
+}
+
+.employees-card .section-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
+}
+
+.employees-card .section-header h2 {
+  margin: 0;
+  font-size: 18px;
+}
+
+.employees-card .section-header span {
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.employees-table-wrapper {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.employees-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.employees-table th,
+.employees-table td {
+  padding: 14px 12px;
+  border-bottom: 1px solid var(--border-color);
+  white-space: nowrap;
+}
+
+.employees-table th {
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.employee-identity {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.employee-identity strong {
+  font-size: 14px;
+}
+
+.employee-identity span {
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.employee-status {
+  display: inline-block;
+  padding: 5px 10px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.employee-status.active {
+  color: #15803d;
+  background: #dcfce7;
+}
+
+.employee-status.inactive {
+  color: #b91c1c;
+  background: #fee2e2;
+}
+
+.employee-action {
+  padding: 7px 12px;
+  border: none;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.employee-action.activate {
+  color: #15803d;
+  background: #dcfce7;
+}
+
+.employee-action.deactivate {
+  color: #b91c1c;
+  background: #fee2e2;
+}
+
+.employee-action:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.employees-message,
+.employees-error {
+  padding: 20px 0;
+  text-align: center;
+}
+
+.employees-error {
+  color: #dc2626;
+}
+
+@media (max-width: 768px) {
+  .employee-stats {
+    grid-template-columns: 1fr;
+  }
+
+  .employees-page .page-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
+
+.employees-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.add-employee-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 16px;
+  border: none;
+  border-radius: 8px;
+  background: #2563eb;
+  color: #ffffff;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.add-employee-button:hover {
+  background: #1d4ed8;
+}
+
+.add-employee-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.employee-form {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.employee-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.employee-form-grid label {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.employee-form-grid input,
+.employee-form-grid select {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 11px 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  background: var(--surface-color);
+  color: var(--text-primary);
+  font: inherit;
+  font-weight: 400;
+}
+
+.employee-form-grid input:focus,
+.employee-form-grid select:focus {
+  outline: 2px solid #2563eb;
+  outline-offset: 1px;
+}
+
+.employee-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+@media (max-width: 768px) {
+  .employees-header-actions {
+    width: 100%;
+  }
+
+  .employee-form-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.employee-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.employee-edit-button {
+  padding: 7px 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  background: var(--surface-color);
+  color: var(--text-primary);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.employee-edit-button:hover {
+  background: var(--border-color);
+}
+
+.employee-edit-button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}

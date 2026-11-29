@@ -10,7 +10,7 @@ import {
   Settings,
 } from "lucide-react";
 
-export type PageKey = "dashboard" | "orders" | "integrations";
+export type PageKey = "dashboard" | "orders" | "integrations" | "employees";
 
 interface SidebarProps {
   activePage: PageKey;
@@ -21,14 +21,15 @@ const navigation = [
   { label: "Dashboard", page: "dashboard" as const, icon: LayoutDashboard },
   { label: "Orders", page: "orders" as const, icon: ShoppingCart },
   {
-    label: "integrations",
+    label: "Integrations",
     page: "integrations" as const,
     icon: Store,
   },
   { label: "Inventory", icon: Package },
   { label: "Stores", icon: Store },
   { label: "Production", icon: Factory },
-  { label: "Employees", icon: Users },
+  { label: "Employees", page: "employees" as const, icon: Users },
+
   { label: "Finance", icon: Wallet },
   { label: "Notifications", icon: Bell },
 ];

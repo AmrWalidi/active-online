@@ -33,6 +33,11 @@ enum OrderStatus {
   RETURNED
 }
 
+enum OrderSource {
+  MANUAL
+  MARKETPLACE
+}
+
 enum ProductionStageType {
   RECEIVED
   INVENTORY_VERIFICATION
@@ -293,6 +298,7 @@ model Order {
   orderNumber     String
   externalOrderId String?
   idempotencyKey  String?
+  source OrderSource @default(MANUAL)
 
   status OrderStatus @default(NEW)
 
@@ -317,6 +323,7 @@ model Order {
   @@unique([organizationId, idempotencyKey])
   @@index([organizationId, status, createdAt])
   @@index([storeId, createdAt])
+  @@unique([storeId, externalOrderId])
 }
 
 model OrderItem {

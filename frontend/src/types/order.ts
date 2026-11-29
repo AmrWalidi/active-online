@@ -33,6 +33,7 @@ export interface OrderItem {
 export interface Order {
   id: string;
   orderNumber: string;
+  externalOrderId?: string | null;
   customerName: string | null;
   status: OrderStatus;
   currency: string;

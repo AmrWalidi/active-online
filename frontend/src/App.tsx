@@ -3,6 +3,7 @@ import { useState } from "react";
 import LoginPage from "./pages/LoginPage/LoginPage";
 import DashboardPage from "./pages/Dashboard/DashboardPage";
 import OrdersPage from "./pages/Orders/OrderPage";
+import IntegrationsPage from "./pages/integrations/IntegrationPage";
 
 import type { AuthUser, LoginResponse } from "./types/auth";
 import type { PageKey } from "./components/layout/Sidebar";
@@ -46,6 +47,17 @@ function App() {
   if (activePage === "orders") {
     return (
       <OrdersPage
+        user={user}
+        onLogout={handleLogout}
+        activePage={activePage}
+        onNavigate={setActivePage}
+      />
+    );
+  }
+
+  if (activePage === "integrations") {
+    return (
+      <IntegrationsPage
         user={user}
         onLogout={handleLogout}
         activePage={activePage}

@@ -15,6 +15,7 @@ export type PageKey =
   | "orders"
   | "integrations"
   | "stores"
+  | "inventory"
   | "employees"
   | "notifications";
 
@@ -45,6 +46,7 @@ const navigation = [
   },
   {
     label: "Inventory",
+    page: "inventory" as const,
     icon: Package,
     permission: "inventory.read",
   },

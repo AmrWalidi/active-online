@@ -7,6 +7,7 @@ import IntegrationsPage from "./pages/integrations/IntegrationPage";
 import EmployeesPage from "./pages/Employees/EmployeesPage";
 import NotificationsPage from "./pages/Notifications/NotificationsPage";
 import StoresPage from "./pages/Stores/StoresPage";
+import InventoryPage from "./pages/Inventory/InventoryPage";
 
 import type { AuthUser, LoginResponse } from "./types/auth";
 import type { PageKey } from "./components/layout/Sidebar";
@@ -61,6 +62,17 @@ function App() {
   if (activePage === "integrations") {
     return (
       <IntegrationsPage
+        user={user}
+        onLogout={handleLogout}
+        activePage={activePage}
+        onNavigate={setActivePage}
+      />
+    );
+  }
+
+  if (activePage === "inventory") {
+    return (
+      <InventoryPage
         user={user}
         onLogout={handleLogout}
         activePage={activePage}

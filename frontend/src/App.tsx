@@ -5,6 +5,7 @@ import DashboardPage from "./pages/Dashboard/DashboardPage";
 import OrdersPage from "./pages/Orders/OrderPage";
 import IntegrationsPage from "./pages/integrations/IntegrationPage";
 import EmployeesPage from "./pages/Employees/EmployeesPage";
+import NotificationsPage from "./pages/Notifications/NotificationsPage";
 
 import type { AuthUser, LoginResponse } from "./types/auth";
 import type { PageKey } from "./components/layout/Sidebar";
@@ -70,6 +71,17 @@ function App() {
   if (activePage === "employees") {
     return (
       <EmployeesPage
+        user={user}
+        onLogout={handleLogout}
+        activePage={activePage}
+        onNavigate={setActivePage}
+      />
+    );
+  }
+
+  if (activePage === "notifications") {
+    return (
+      <NotificationsPage
         user={user}
         onLogout={handleLogout}
         activePage={activePage}

@@ -20,7 +20,11 @@ export default function MainLayout({
 }: MainLayoutProps) {
   return (
     <div className="app-layout">
-      <Sidebar activePage={activePage} onNavigate={onNavigate} />
+      <Sidebar
+        activePage={activePage}
+        onNavigate={onNavigate}
+        permissions={user.permissions}
+      />
 
       <div className="main-section">
         <Header user={user} onLogout={onLogout} />

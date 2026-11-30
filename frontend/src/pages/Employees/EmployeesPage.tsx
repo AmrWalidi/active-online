@@ -27,7 +27,12 @@ interface EmployeesPageProps {
   onLogout: () => void;
   activePage: PageKey;
   onNavigate: (
-    page: "dashboard" | "orders" | "integrations" | "employees",
+    page:
+      | "dashboard"
+      | "orders"
+      | "integrations"
+      | "employees"
+      | "notifications",
   ) => void;
 }
 

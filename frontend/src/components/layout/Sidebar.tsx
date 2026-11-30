@@ -10,31 +10,81 @@ import {
   Settings,
 } from "lucide-react";
 
-export type PageKey = "dashboard" | "orders" | "integrations" | "employees";
+export type PageKey =
+  | "dashboard"
+  | "orders"
+  | "integrations"
+  | "employees"
+  | "notifications";
 
 interface SidebarProps {
   activePage: PageKey;
   onNavigate: (page: PageKey) => void;
+  permissions: string[];
 }
 
 const navigation = [
-  { label: "Dashboard", page: "dashboard" as const, icon: LayoutDashboard },
-  { label: "Orders", page: "orders" as const, icon: ShoppingCart },
+  {
+    label: "Dashboard",
+    page: "dashboard" as const,
+    icon: LayoutDashboard,
+    permission: "dashboard.read",
+  },
+  {
+    label: "Orders",
+    page: "orders" as const,
+    icon: ShoppingCart,
+    permission: "orders.read",
+  },
   {
     label: "Integrations",
     page: "integrations" as const,
     icon: Store,
+    permission: "stores.read",
   },
-  { label: "Inventory", icon: Package },
-  { label: "Stores", icon: Store },
-  { label: "Production", icon: Factory },
-  { label: "Employees", page: "employees" as const, icon: Users },
-
-  { label: "Finance", icon: Wallet },
-  { label: "Notifications", icon: Bell },
+  {
+    label: "Inventory",
+    icon: Package,
+    permission: "inventory.read",
+  },
+  {
+    label: "Stores",
+    icon: Store,
+    permission: "stores.read",
+  },
+  {
+    label: "Production",
+    icon: Factory,
+    permission: "production.read",
+  },
+  {
+    label: "Employees",
+    page: "employees" as const,
+    icon: Users,
+    permission: "employees.read",
+  },
+  {
+    label: "Finance",
+    icon: Wallet,
+    permission: "finance.read",
+  },
+  {
+    label: "Notifications",
+    page: "notifications" as const,
+    icon: Bell,
+    permission: "notifications.read",
+  },
 ];
 
-export default function Sidebar({ activePage, onNavigate }: SidebarProps) {
+export default function Sidebar({
+  activePage,
+  onNavigate,
+  permissions,
+}: SidebarProps) {
+  const visibleNavigation = navigation.filter((item) =>
+    permissions.includes(item.permission),
+  );
+
   return (
     <aside className="sidebar">
       <div className="sidebar-brand">
@@ -48,7 +98,7 @@ export default function Sidebar({ activePage, onNavigate }: SidebarProps) {
       <div className="sidebar-section-label">WORKSPACE</div>
 
       <nav className="sidebar-nav">
-        {navigation.map((item) => {
+        {visibleNavigation.map((item) => {
           const Icon = item.icon;
           const isActive = "page" in item && item.page === activePage;
 

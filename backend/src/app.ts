@@ -13,6 +13,7 @@ import dashboardRoutes from "./modules/dashboard/dashboard.routes";
 import storesRoutes from "./modules/stores/stores.routes";
 import integrationsRoutes from "./modules/integrations/integrations.routes";
 import usersRoutes from "./modules/users/users.routes";
+import notificationRoutes from "./modules/notifications/notifications.routes";
 
 const app = express();
 
@@ -60,6 +61,9 @@ app.use("/api/integrations", integrationsRoutes);
 
 // Users
 app.use("/api/users", usersRoutes);
+
+// Notifications
+app.use("/api/notifications", notificationRoutes);
 
 // Temporary RBAC verification endpoints
 app.get(

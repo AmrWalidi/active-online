@@ -1,6 +1,11 @@
 import { Router } from "express";
 import { authenticate } from "../../middleware/authenticate";
-import { requirePermission } from "../../middleware/authorize";
+import {
+  requirePermission,
+  requireProductionOrderAccess,
+  requireProductionStageAccess,
+  requireProductionManagement,
+} from "../../middleware/authorize";
 import {
   createOrder,
   getOrders,
@@ -13,6 +18,7 @@ import {
   getOrderStages,
   updateProductionStage,
   assignProductionStage,
+  getMyProductionOrders,
 } from "../production/production.controller";
 
 import {
@@ -24,6 +30,8 @@ import {
 const router = Router();
 
 router.use(authenticate);
+
+router.get("/my-production-work", getMyProductionOrders);
 
 router.get("/", requirePermission("orders.read"), getOrders);
 
@@ -39,17 +47,17 @@ router.patch(
 
 router.post("/:id/cancel", requirePermission("orders.update"), cancelOrder);
 
-router.get("/:id/stages", requirePermission("production.read"), getOrderStages);
+router.get("/:id/stages", requireProductionOrderAccess(), getOrderStages);
 
 router.patch(
   "/:id/stages/:stageId",
-  requirePermission("production.update"),
+  requireProductionStageAccess(),
   updateProductionStage,
 );
 
 router.patch(
   "/:id/stages/:stageId/assign",
-  requirePermission("production.update"),
+  requireProductionManagement(),
   assignProductionStage,
 );
 

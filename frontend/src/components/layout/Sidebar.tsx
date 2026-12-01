@@ -1,3 +1,6 @@
+import { useEffect, useState } from "react";
+import { getMyProductionOrders } from "../../services/productionServices";
+
 import {
   LayoutDashboard,
   ShoppingCart,
@@ -15,9 +18,10 @@ export type PageKey =
   | "orders"
   | "integrations"
   | "stores"
-  | "inventory"
   | "employees"
-  | "notifications";
+  | "notifications"
+  | "inventory"
+  | "production";
 
 interface SidebarProps {
   activePage: PageKey;
@@ -58,6 +62,7 @@ const navigation = [
   },
   {
     label: "Production",
+    page: "production" as const,
     icon: Factory,
     permission: "production.read",
   },
@@ -85,9 +90,53 @@ export default function Sidebar({
   onNavigate,
   permissions,
 }: SidebarProps) {
-  const visibleNavigation = navigation.filter((item) =>
-    permissions.includes(item.permission),
-  );
+  const [hasAssignedWork, setHasAssignedWork] = useState(false);
+
+  const hasFullProductionAccess =
+    permissions.includes("production.read") &&
+    permissions.includes("employees.read");
+
+  useEffect(() => {
+    if (hasFullProductionAccess) {
+      setHasAssignedWork(false);
+      return;
+    }
+
+    let cancelled = false;
+
+    async function checkAssignedWork() {
+      try {
+        const response = await getMyProductionOrders();
+
+        console.log("My production work:", response);
+        console.log("Assigned orders count:", response.data.length);
+
+        if (!cancelled) {
+          setHasAssignedWork(response.data.length > 0);
+        }
+      } catch (error) {
+        console.error("Failed to load assigned production work:", error);
+
+        if (!cancelled) {
+          setHasAssignedWork(false);
+        }
+      }
+    }
+
+    checkAssignedWork();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [hasFullProductionAccess]);
+
+  const visibleNavigation = navigation.filter((item) => {
+    if (item.page === "production") {
+      return hasFullProductionAccess || hasAssignedWork;
+    }
+
+    return permissions.includes(item.permission);
+  });
 
   return (
     <aside className="sidebar">

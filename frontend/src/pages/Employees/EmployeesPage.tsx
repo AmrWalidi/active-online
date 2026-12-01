@@ -32,6 +32,9 @@ interface EmployeesPageProps {
       | "orders"
       | "integrations"
       | "employees"
+      | "stores"
+      | "inventory"
+      | "production"
       | "notifications",
   ) => void;
 }

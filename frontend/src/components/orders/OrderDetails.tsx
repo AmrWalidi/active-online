@@ -14,15 +14,6 @@ interface OrderDetailsProps {
   onClose: () => void;
 }
 
-interface OrderStage {
-  id: string;
-  stage: string;
-  status: string;
-  assignedTo?: {
-    name: string;
-  } | null;
-}
-
 interface OrderCost {
   id: string;
   type: string;
@@ -42,7 +33,6 @@ const allowedTransitions: Record<OrderStatus, OrderStatus[]> = {
 
 export default function OrderDetails({ orderId, onClose }: OrderDetailsProps) {
   const [order, setOrder] = useState<Order | null>(null);
-  const [stages, setStages] = useState<OrderStage[]>([]);
   const [costs, setCosts] = useState<OrderCost[]>([]);
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState(false);
@@ -55,11 +45,9 @@ export default function OrderDetails({ orderId, onClose }: OrderDetailsProps) {
     setOrder(response.data);
 
     const detail = response.data as Order & {
-      stages?: OrderStage[];
       costs?: OrderCost[];
     };
 
-    setStages(detail.stages ?? []);
     setCosts(detail.costs ?? []);
   }
 
@@ -72,11 +60,9 @@ export default function OrderDetails({ orderId, onClose }: OrderDetailsProps) {
           setOrder(response.data);
 
           const detail = response.data as Order & {
-            stages?: OrderStage[];
             costs?: OrderCost[];
           };
 
-          setStages(detail.stages ?? []);
           setCosts(detail.costs ?? []);
         }
       })
@@ -236,21 +222,6 @@ export default function OrderDetails({ orderId, onClose }: OrderDetailsProps) {
                   <strong>{formatCurrency(item.lineTotal)}</strong>
                 </div>
               ))}
-            </div>
-
-            <div className="order-detail-section">
-              <h3>Production Stages</h3>
-
-              {stages.length === 0 ? (
-                <p>No production stages available.</p>
-              ) : (
-                stages.map((stage) => (
-                  <div className="order-detail-row" key={stage.id}>
-                    <span>{stage.stage.replaceAll("_", " ")}</span>
-                    <span>{stage.status.replaceAll("_", " ")}</span>
-                  </div>
-                ))
-              )}
             </div>
 
             <div className="order-detail-section">

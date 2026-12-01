@@ -61,9 +61,37 @@ export async function getOrderStages(
       });
     }
 
+    const rolePermissions = await prisma.rolePermission.findMany({
+      where: {
+        roleId: req.user!.roleId,
+        role: {
+          organizationId,
+        },
+        permission: {
+          key: {
+            in: ["production.read", "employees.read"],
+          },
+        },
+      },
+      select: {
+        permission: {
+          select: {
+            key: true,
+          },
+        },
+      },
+    });
+
+    const permissionKeys = rolePermissions.map((item) => item.permission.key);
+
+    const hasFullProductionAccess =
+      permissionKeys.includes("production.read") &&
+      permissionKeys.includes("employees.read");
+
     const stages = await prisma.orderStage.findMany({
       where: {
         orderId,
+        ...(!hasFullProductionAccess ? { assignedToId: req.user!.id } : {}),
       },
       include: {
         assignedTo: {
@@ -146,15 +174,28 @@ export async function updateProductionStage(
         throw new Error("STAGE_NOT_FOUND");
       }
 
-      if (!allowedStageTransitions[stage.status].includes(newStatus)) {
+      // Validate transitions only when the status actually changes.
+      // This also allows updating a deadline without changing the status.
+      if (
+        stage.status !== newStatus &&
+        !allowedStageTransitions[stage.status].includes(newStatus)
+      ) {
         throw new Error(
           `INVALID_STAGE_TRANSITION:${stage.status}:${newStatus}`,
         );
       }
 
-      // A stage cannot be completed before its predecessor.
-      if (newStatus === StageStatus.COMPLETED) {
+      // A stage cannot start, resume, or complete before its predecessor.
+      if (
+        stage.status !== newStatus &&
+        (newStatus === StageStatus.IN_PROGRESS ||
+          newStatus === StageStatus.COMPLETED)
+      ) {
         const currentIndex = stageSequence.indexOf(stage.stage);
+
+        if (currentIndex === -1) {
+          throw new Error("INVALID_STAGE_SEQUENCE");
+        }
 
         if (currentIndex > 0) {
           const previousStageType = stageSequence[currentIndex - 1];
@@ -181,14 +222,19 @@ export async function updateProductionStage(
         status: newStatus,
       };
 
-      if (newStatus === StageStatus.IN_PROGRESS) {
+      if (
+        newStatus === StageStatus.IN_PROGRESS &&
+        stage.status !== StageStatus.IN_PROGRESS
+      ) {
         updateData.startedAt = new Date();
       }
 
-      if (newStatus === StageStatus.COMPLETED) {
+      if (
+        newStatus === StageStatus.COMPLETED &&
+        stage.status !== StageStatus.COMPLETED
+      ) {
         updateData.completedAt = new Date();
       }
-
       if (dueAt !== undefined) {
         updateData.dueAt = dueAt ? new Date(dueAt) : null;
       }
@@ -269,6 +315,13 @@ export async function updateProductionStage(
         return res.status(409).json({
           success: false,
           message: `Cannot change stage from ${current} to ${requested}`,
+        });
+      }
+
+      if (error.message === "INVALID_STAGE_SEQUENCE") {
+        return res.status(500).json({
+          success: false,
+          message: "Invalid production stage configuration",
         });
       }
 
@@ -434,6 +487,66 @@ export async function assignProductionStage(
       }
     }
 
+    next(error);
+  }
+}
+
+export async function getMyProductionOrders(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) {
+  try {
+    const { organizationId, id: userId } = req.user!;
+
+    const orders = await prisma.order.findMany({
+      where: {
+        organizationId,
+        stages: {
+          some: {
+            assignedToId: userId,
+          },
+        },
+      },
+      include: {
+        store: {
+          select: {
+            id: true,
+            name: true,
+            platform: true,
+          },
+        },
+        items: {
+          include: {
+            variant: {
+              include: {
+                product: {
+                  select: {
+                    id: true,
+                    name: true,
+                  },
+                },
+              },
+            },
+          },
+        },
+        stages: {
+          where: {
+            assignedToId: userId,
+          },
+        },
+      },
+      orderBy: {
+        createdAt: "desc",
+      },
+    });
+
+    return res.status(200).json({
+      success: true,
+      count: orders.length,
+      data: orders,
+    });
+  } catch (error) {
     next(error);
   }
 }

@@ -150,7 +150,7 @@
   padding: 8px 12px;
   border: none;
   border-radius: 6px;
-  background: var(--primary-color);
+  background: rgb(53, 46, 155);
   color: white;
   font-size: 12px;
   font-weight: 600;

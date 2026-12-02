@@ -1,6 +1,5 @@
 import { Request, Response, NextFunction } from "express";
-import { Prisma } from "@prisma/client";
-
+import { Prisma, NotificationType, NotificationStatus } from "@prisma/client";
 import { prisma } from "../../config/prisma";
 import { createOrderCostSchema } from "./finance.schemas";
 
@@ -45,6 +44,8 @@ export async function addOrderCost(
         },
         select: {
           id: true,
+          orderNumber: true,
+          totalAmount: true,
         },
       });
 
@@ -80,6 +81,48 @@ export async function addOrderCost(
           },
         },
       });
+
+      const costSummary = await tx.orderCost.aggregate({
+        where: {
+          orderId,
+        },
+        _sum: {
+          amount: true,
+        },
+      });
+
+      const totalCosts = costSummary._sum.amount ?? new Prisma.Decimal(0);
+
+      const profit = new Prisma.Decimal(order.totalAmount).minus(totalCosts);
+
+      if (profit.lessThan(0)) {
+        const existingNotification = await tx.notification.findFirst({
+          where: {
+            organizationId,
+            type: NotificationType.NEGATIVE_PROFIT,
+            status: {
+              not: NotificationStatus.RESOLVED,
+            },
+            message: {
+              contains: order.id,
+            },
+          },
+          select: {
+            id: true,
+          },
+        });
+
+        if (!existingNotification) {
+          await tx.notification.create({
+            data: {
+              organizationId,
+              type: NotificationType.NEGATIVE_PROFIT,
+              title: "Negative order profit alert",
+              message: `Order ${order.orderNumber} has a negative profit of ${profit.toFixed(2)} TRY. Order reference: ${order.id}`,
+            },
+          });
+        }
+      }
 
       return cost;
     });

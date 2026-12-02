@@ -339,6 +339,7 @@ model Order {
   stages         OrderStage[]
   costs          OrderCost[]
   stockMovements StockMovement[]
+  expectedDeliveryAt DateTime?
 
   @@unique([organizationId, orderNumber])
   @@unique([organizationId, idempotencyKey])

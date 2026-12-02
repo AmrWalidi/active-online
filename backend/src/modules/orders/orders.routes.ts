@@ -11,6 +11,7 @@ import {
   getOrders,
   getOrderById,
   updateOrderStatus,
+  updateOrderDeliveryDeadline,
   cancelOrder,
 } from "./orders.controller";
 
@@ -43,6 +44,12 @@ router.patch(
   "/:id/status",
   requirePermission("orders.update"),
   updateOrderStatus,
+);
+
+router.patch(
+  "/:id/delivery-deadline",
+  requirePermission("orders.update"),
+  updateOrderDeliveryDeadline,
 );
 
 router.post("/:id/cancel", requirePermission("orders.update"), cancelOrder);

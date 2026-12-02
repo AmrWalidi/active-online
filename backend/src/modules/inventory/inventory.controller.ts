@@ -1,5 +1,10 @@
 import { Request, Response, NextFunction } from "express";
-import { Prisma, StockMovementType } from "@prisma/client";
+import {
+  Prisma,
+  StockMovementType,
+  NotificationType,
+  NotificationStatus,
+} from "@prisma/client";
 import { prisma } from "../../config/prisma";
 import {
   inboundStockSchema,
@@ -191,6 +196,38 @@ async function performStockOperation(
         warehouse: true,
       },
     });
+
+    if (
+      updatedInventory &&
+      updatedInventory.availableQuantity <= updatedInventory.lowStockThreshold
+    ) {
+      const existingNotification = await tx.notification.findFirst({
+        where: {
+          organizationId,
+          type: NotificationType.LOW_STOCK,
+          status: {
+            not: NotificationStatus.RESOLVED,
+          },
+          message: {
+            contains: inventory.id,
+          },
+        },
+        select: {
+          id: true,
+        },
+      });
+
+      if (!existingNotification) {
+        await tx.notification.create({
+          data: {
+            organizationId,
+            type: NotificationType.LOW_STOCK,
+            title: "Low stock alert",
+            message: `Product ${updatedInventory.variant.product.name} has low stock. Available quantity: ${updatedInventory.availableQuantity}. Inventory reference: ${inventory.id}`,
+          },
+        });
+      }
+    }
 
     return updatedInventory;
   });

@@ -623,3 +623,72 @@ export async function cancelOrder(
     next(error);
   }
 }
+
+export async function updateOrderDeliveryDeadline(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) {
+  try {
+    const { organizationId, id: userId } = req.user!;
+    const id = req.params.id;
+
+    if (typeof id !== "string") {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid order ID",
+      });
+    }
+
+    const expectedDeliveryAt = new Date(req.body.expectedDeliveryAt);
+
+    if (
+      !req.body.expectedDeliveryAt ||
+      Number.isNaN(expectedDeliveryAt.getTime())
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "A valid expectedDeliveryAt date is required",
+      });
+    }
+
+    const order = await prisma.order.findFirst({
+      where: { id, organizationId },
+      select: { id: true, orderNumber: true },
+    });
+
+    if (!order) {
+      return res.status(404).json({
+        success: false,
+        message: "Order not found",
+      });
+    }
+
+    const updatedOrder = await prisma.order.update({
+      where: { id },
+      data: { expectedDeliveryAt },
+    });
+
+    await prisma.activityLog.create({
+      data: {
+        action: "ORDER_DELIVERY_DEADLINE_UPDATED",
+        entityType: "Order",
+        entityId: id,
+        metadata: {
+          orderNumber: order.orderNumber,
+          expectedDeliveryAt: expectedDeliveryAt.toISOString(),
+        },
+        user: { connect: { id: userId } },
+        organization: { connect: { id: organizationId } },
+      },
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: "Order delivery deadline updated successfully",
+      data: updatedOrder,
+    });
+  } catch (error) {
+    next(error);
+  }
+}

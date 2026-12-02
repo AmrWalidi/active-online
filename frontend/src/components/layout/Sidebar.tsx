@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { getMyProductionOrders } from "../../services/productionServices";
+import { getNotifications } from "../../services/notificationServices";
 
 import {
   LayoutDashboard,
@@ -91,6 +92,7 @@ export default function Sidebar({
   permissions,
 }: SidebarProps) {
   const [hasAssignedWork, setHasAssignedWork] = useState(false);
+  const [unreadCount, setUnreadCount] = useState(0);
 
   const hasFullProductionAccess =
     permissions.includes("production.read") &&
@@ -138,6 +140,38 @@ export default function Sidebar({
     return permissions.includes(item.permission);
   });
 
+  useEffect(() => {
+    let cancelled = false;
+
+    async function loadUnreadCount() {
+      try {
+        const response = await getNotifications();
+
+        if (!cancelled) {
+          setUnreadCount(
+            response.data.filter(
+              (notification) => notification.status === "NEW",
+            ).length,
+          );
+        }
+      } catch (error) {
+        console.error("Failed to load unread notification count:", error);
+      }
+    }
+
+    loadUnreadCount();
+
+    window.addEventListener("notifications-updated", loadUnreadCount);
+
+    const intervalId = window.setInterval(loadUnreadCount, 30_000);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(intervalId);
+      window.removeEventListener("notifications-updated", loadUnreadCount);
+    };
+  }, []);
+
   return (
     <aside className="sidebar">
       <div className="sidebar-brand">
@@ -169,6 +203,12 @@ export default function Sidebar({
             >
               <Icon size={19} />
               <span>{item.label}</span>
+
+              {item.page === "notifications" && unreadCount > 0 && (
+                <span className="notification-badge">
+                  {unreadCount > 99 ? "99+" : unreadCount}
+                </span>
+              )}
             </button>
           );
         })}

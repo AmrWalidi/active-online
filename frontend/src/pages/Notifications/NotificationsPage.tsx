@@ -70,6 +70,7 @@ export default function NotificationsPage({
           item.id === notification.id ? response.data : item,
         ),
       );
+      window.dispatchEvent(new Event("notifications-updated"));
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Failed to update notification",

@@ -14,6 +14,7 @@ import storesRoutes from "./modules/stores/stores.routes";
 import integrationsRoutes from "./modules/integrations/integrations.routes";
 import usersRoutes from "./modules/users/users.routes";
 import notificationRoutes from "./modules/notifications/notifications.routes";
+import auditRoutes from "./modules/audit/audit.routes";
 
 const app = express();
 
@@ -65,32 +66,9 @@ app.use("/api/users", usersRoutes);
 // Notifications
 app.use("/api/notifications", notificationRoutes);
 
-// Temporary RBAC verification endpoints
-app.get(
-  "/api/access/finance",
-  authenticate,
-  requirePermission("finance.read"),
-  (_req, res) => {
-    res.json({
-      success: true,
-      message: "Finance access granted",
-    });
-  },
-);
+// Audit
+app.use("/api/audit", auditRoutes);
 
-app.get(
-  "/api/access/inventory",
-  authenticate,
-  requirePermission("inventory.update"),
-  (_req, res) => {
-    res.json({
-      success: true,
-      message: "Inventory management access granted",
-    });
-  },
-);
-
-// Central error handler
 app.use(
   (
     error: unknown,

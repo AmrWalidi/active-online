@@ -13,16 +13,19 @@ export interface ProductVariant {
 export interface Product {
   id: string;
   organizationId: string;
+  storeId: string;
   name: string;
   description: string | null;
   category: string | null;
   isActive: boolean;
+  isBlocked: boolean;
   createdAt: string;
   updatedAt: string;
   variants: ProductVariant[];
 }
 
 export type CreateProductInput = {
+  storeId: string;
   name: string;
   description?: string | null;
   category?: string | null;

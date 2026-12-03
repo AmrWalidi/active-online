@@ -12,14 +12,27 @@ import type { AuthUser } from "../../types/auth";
 import type { PageKey } from "../../components/layout/Sidebar";
 import type { Product, CreateProductInput } from "../../types/product";
 import type { InventoryItem, Warehouse } from "../../types/inventory";
-import { receiveStock } from "../../services/inventoryServices";
-
+import { getStores } from "../../services/storeServices";
+import type { IntegrationStore } from "../../types/integration";
 import {
   getInventory,
   getWarehouses,
   createWarehouse,
+  receiveStock,
 } from "../../services/inventoryServices";
-import { getProducts, createProduct } from "../../services/productServices";
+
+import {
+  getProducts,
+  createProduct,
+  blockProduct,
+  unblockProduct,
+  bulkBlockProducts,
+  bulkUnblockProducts,
+  updateProduct,
+  deleteProduct,
+} from "../../services/productServices";
+
+import "./InventoryPage.css";
 
 interface InventoryPageProps {
   user: AuthUser;
@@ -37,6 +50,14 @@ export default function InventoryPage({
   const [products, setProducts] = useState<Product[]>([]);
   const [inventory, setInventory] = useState<InventoryItem[]>([]);
   const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
+  const [stores, setStores] = useState<IntegrationStore[]>([]);
+  const [selectedStoreId, setSelectedStoreId] = useState("");
+  const [filterStoreId, setFilterStoreId] = useState("");
+  const [filterCategory, setFilterCategory] = useState("");
+  const [filterSize, setFilterSize] = useState("");
+  const [filterColor, setFilterColor] = useState("");
+  const [filterBlocked, setFilterBlocked] = useState("ALL");
+  const [selectedProductIds, setSelectedProductIds] = useState<string[]>([]);
 
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -48,6 +69,10 @@ export default function InventoryPage({
   const [productName, setProductName] = useState("");
   const [productCategory, setProductCategory] = useState("");
   const [productDescription, setProductDescription] = useState("");
+  const [editingProductId, setEditingProductId] = useState<string | null>(null);
+  const [editProductName, setEditProductName] = useState("");
+  const [editProductDescription, setEditProductDescription] = useState("");
+  const [editProductCategory, setEditProductCategory] = useState("");
 
   const [variants, setVariants] = useState<CreateProductInput["variants"]>([
     {
@@ -86,12 +111,22 @@ export default function InventoryPage({
 
       setError("");
 
-      const [productsResponse, inventoryResponse, warehousesResponse] =
-        await Promise.all([getProducts(), getInventory(), getWarehouses()]);
+      const [
+        productsResponse,
+        inventoryResponse,
+        warehousesResponse,
+        storesResponse,
+      ] = await Promise.all([
+        getProducts(),
+        getInventory(),
+        getWarehouses(),
+        getStores(),
+      ]);
 
       setProducts(productsResponse.data);
       setInventory(inventoryResponse.data);
       setWarehouses(warehousesResponse.data);
+      setStores(storesResponse.data);
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Failed to load inventory data.",
@@ -137,7 +172,13 @@ export default function InventoryPage({
       setSavingProduct(true);
       setError("");
 
+      if (!selectedStoreId) {
+        alert("Please select a store.");
+        return;
+      }
+
       await createProduct({
+        storeId: selectedStoreId,
         name: productName.trim(),
         category: productCategory.trim() || null,
         description: productDescription.trim() || null,
@@ -154,6 +195,7 @@ export default function InventoryPage({
       setProductDescription("");
       setVariants([{ sku: "", barcode: "", color: "", size: "" }]);
       setShowProductForm(false);
+      setSelectedStoreId("");
 
       await loadData(true);
     } catch (err) {
@@ -225,6 +267,138 @@ export default function InventoryPage({
     }
   }
 
+  async function handleToggleProductBlock(product: Product) {
+    const action = product.isBlocked ? "unblock" : "block";
+
+    const reason =
+      action === "block"
+        ? window.prompt("Enter a reason for blocking this product:")
+        : undefined;
+
+    if (action === "block" && !reason?.trim()) {
+      return;
+    }
+
+    try {
+      setError("");
+
+      if (action === "block") {
+        await blockProduct(product.id, reason!.trim());
+      } else {
+        await unblockProduct(product.id);
+      }
+
+      await loadData(true);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Failed to update product status.",
+      );
+    }
+  }
+
+  async function handleBulkProductAction(action: "block" | "unblock") {
+    const selectedProducts = products.filter((product) =>
+      selectedProductIds.includes(product.id),
+    );
+
+    const eligibleProducts = selectedProducts.filter((product) =>
+      action === "block" ? !product.isBlocked : product.isBlocked,
+    );
+
+    if (eligibleProducts.length === 0) {
+      setError(
+        action === "block"
+          ? "All selected products are already blocked."
+          : "None of the selected products are blocked.",
+      );
+      return;
+    }
+
+    const productIds = eligibleProducts.map((product) => product.id);
+
+    const reason =
+      action === "block"
+        ? window.prompt("Enter a reason for blocking selected products:")
+        : undefined;
+
+    if (action === "block" && !reason?.trim()) {
+      return;
+    }
+
+    try {
+      setError("");
+
+      if (action === "block") {
+        await bulkBlockProducts(productIds, reason!.trim());
+      } else {
+        await bulkUnblockProducts(productIds);
+      }
+
+      setSelectedProductIds([]);
+      await loadData(true);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : `Failed to bulk ${action} products.`,
+      );
+    }
+  }
+
+  async function handleUpdateProduct(productId: string) {
+    if (!editProductName.trim()) {
+      setError("Product name is required.");
+      return;
+    }
+
+    try {
+      setError("");
+
+      await updateProduct(productId, {
+        name: editProductName.trim(),
+        description: editProductDescription.trim() || null,
+        category: editProductCategory.trim() || null,
+      });
+
+      cancelEditingProduct();
+      await loadData(true);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Failed to update product.",
+      );
+    }
+  }
+
+  async function handleDeleteProduct(product: Product) {
+    const confirmed = window.confirm(
+      `Are you sure you want to deactivate "${product.name}"? This product will no longer be available for ordering.`,
+    );
+
+    if (!confirmed) {
+      return;
+    }
+
+    try {
+      setError("");
+
+      await deleteProduct(product.id);
+
+      if (editingProductId === product.id) {
+        cancelEditingProduct();
+      }
+
+      setSelectedProductIds((current) =>
+        current.filter((id) => id !== product.id),
+      );
+
+      await loadData(true);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Failed to deactivate product.",
+      );
+    }
+  }
+
   useEffect(() => {
     void loadData();
   }, []);
@@ -234,6 +408,75 @@ export default function InventoryPage({
   const lowStockItems = inventory.filter(
     (item) => item.availableQuantity <= item.lowStockThreshold,
   );
+
+  const filteredProducts = products.filter((product) => {
+    const matchesStore = !filterStoreId || product.storeId === filterStoreId;
+
+    const matchesCategory =
+      !filterCategory ||
+      product.category?.toLowerCase().includes(filterCategory.toLowerCase());
+
+    const matchesSize =
+      !filterSize ||
+      product.variants.some((variant) =>
+        variant.size?.toLowerCase().includes(filterSize.toLowerCase()),
+      );
+
+    const matchesColor =
+      !filterColor ||
+      product.variants.some((variant) =>
+        variant.color?.toLowerCase().includes(filterColor.toLowerCase()),
+      );
+
+    const matchesBlocked =
+      filterBlocked === "ALL" ||
+      (filterBlocked === "BLOCKED" && product.isBlocked) ||
+      (filterBlocked === "UNBLOCKED" && !product.isBlocked);
+
+    return (
+      matchesStore &&
+      matchesCategory &&
+      matchesSize &&
+      matchesColor &&
+      matchesBlocked
+    );
+  });
+
+  function toggleProductSelection(productId: string) {
+    setSelectedProductIds((current) =>
+      current.includes(productId)
+        ? current.filter((id) => id !== productId)
+        : [...current, productId],
+    );
+  }
+
+  function toggleSelectAllProducts() {
+    const visibleIds = filteredProducts.map((product) => product.id);
+
+    const allSelected = visibleIds.every((id) =>
+      selectedProductIds.includes(id),
+    );
+
+    setSelectedProductIds((current) =>
+      allSelected
+        ? current.filter((id) => !visibleIds.includes(id))
+        : [...new Set([...current, ...visibleIds])],
+    );
+  }
+
+  function startEditingProduct(product: Product) {
+    setEditingProductId(product.id);
+    setEditProductName(product.name);
+    setEditProductDescription(product.description ?? "");
+    setEditProductCategory(product.category ?? "");
+  }
+
+  function cancelEditingProduct() {
+    setEditingProductId(null);
+    setEditProductName("");
+    setEditProductDescription("");
+    setEditProductCategory("");
+  }
 
   if (loading) {
     return (
@@ -320,134 +563,187 @@ export default function InventoryPage({
 
               <button
                 type="button"
+                className={`add-product-toggle ${showProductForm ? "cancel" : ""}`}
                 onClick={() => setShowProductForm((current) => !current)}
               >
-                {showProductForm ? "Cancel" : "Add Product"}
+                {showProductForm ? "Cancel" : "+ Add Product"}
               </button>
             </div>
 
             {showProductForm && (
-              <form onSubmit={handleCreateProduct}>
-                <div
-                  style={{ display: "grid", gap: "12px", maxWidth: "600px" }}
-                >
-                  <label>
-                    Product Name *
-                    <input
-                      required
-                      minLength={2}
-                      maxLength={150}
-                      value={productName}
-                      onChange={(e) => setProductName(e.target.value)}
-                      placeholder="e.g. Classic T-Shirt"
-                    />
-                  </label>
+              <form onSubmit={handleCreateProduct} className="product-form">
+                <div className="product-form-header">
+                  <h3>Add New Product</h3>
+                  <p>
+                    Create a product, assign it to a store, and configure its
+                    variants.
+                  </p>
+                </div>
 
-                  <label>
-                    Category
-                    <input
-                      maxLength={100}
-                      value={productCategory}
-                      onChange={(e) => setProductCategory(e.target.value)}
-                      placeholder="e.g. Clothing"
-                    />
-                  </label>
+                {/* Product information */}
+                <div className="product-form-section">
+                  <h4 className="product-form-section-title">
+                    Product Information
+                  </h4>
 
-                  <label>
-                    Description
+                  <div className="product-form-grid">
+                    <div className="product-form-group">
+                      <label htmlFor="product-store">Store *</label>
+                      <select
+                        id="product-store"
+                        value={selectedStoreId}
+                        onChange={(e) => setSelectedStoreId(e.target.value)}
+                        required
+                      >
+                        <option value="">Select a store</option>
+                        {stores
+                          .filter((store) => store.status === "ACTIVE")
+                          .map((store) => (
+                            <option key={store.id} value={store.id}>
+                              {store.name} ({store.platform})
+                            </option>
+                          ))}
+                      </select>
+                    </div>
+
+                    <div className="product-form-group">
+                      <label htmlFor="product-name">Product Name *</label>
+                      <input
+                        id="product-name"
+                        required
+                        minLength={2}
+                        maxLength={150}
+                        value={productName}
+                        onChange={(e) => setProductName(e.target.value)}
+                        placeholder="e.g. Classic T-Shirt"
+                      />
+                    </div>
+
+                    <div className="product-form-group">
+                      <label htmlFor="product-category">Category</label>
+                      <input
+                        id="product-category"
+                        maxLength={100}
+                        value={productCategory}
+                        onChange={(e) => setProductCategory(e.target.value)}
+                        placeholder="e.g. Clothing"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="product-form-group">
+                    <label htmlFor="product-description">Description</label>
                     <textarea
+                      id="product-description"
                       maxLength={1000}
                       value={productDescription}
                       onChange={(e) => setProductDescription(e.target.value)}
-                      placeholder="Product description"
+                      placeholder="Describe your product..."
                     />
-                  </label>
+                  </div>
                 </div>
 
-                <div style={{ marginTop: "20px" }}>
-                  <h3>Product Variants</h3>
+                {/* Product variants */}
+                <div className="product-form-section">
+                  <div className="product-variants-header">
+                    <div>
+                      <h4 className="product-form-section-title">
+                        Product Variants
+                      </h4>
+                      <p>Configure SKUs, barcodes, colors, and sizes.</p>
+                    </div>
+
+                    <span className="product-variant-count">
+                      {variants.length} variant(s)
+                    </span>
+                  </div>
 
                   {variants.map((variant, index) => (
-                    <div
-                      key={index}
-                      style={{
-                        display: "grid",
-                        gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
-                        gap: "10px",
-                        padding: "12px",
-                        marginBottom: "12px",
-                        border: "1px solid #ddd",
-                        borderRadius: "8px",
-                      }}
-                    >
-                      <label>
-                        SKU *
-                        <input
-                          required
-                          maxLength={100}
-                          value={variant.sku}
-                          onChange={(e) =>
-                            updateVariant(index, "sku", e.target.value)
-                          }
-                          placeholder="e.g. TSHIRT-BLK-M"
-                        />
-                      </label>
+                    <div className="product-variant-card" key={index}>
+                      <div className="product-variant-card-header">
+                        <strong>Variant {index + 1}</strong>
 
-                      <label>
-                        Barcode
-                        <input
-                          maxLength={100}
-                          value={variant.barcode ?? ""}
-                          onChange={(e) =>
-                            updateVariant(index, "barcode", e.target.value)
-                          }
-                          placeholder="Barcode"
-                        />
-                      </label>
+                        {variants.length > 1 && (
+                          <button
+                            type="button"
+                            className="product-variant-remove"
+                            onClick={() => removeVariant(index)}
+                          >
+                            Remove
+                          </button>
+                        )}
+                      </div>
 
-                      <label>
-                        Color
-                        <input
-                          maxLength={50}
-                          value={variant.color ?? ""}
-                          onChange={(e) =>
-                            updateVariant(index, "color", e.target.value)
-                          }
-                          placeholder="e.g. Black"
-                        />
-                      </label>
+                      <div className="product-form-grid">
+                        <div className="product-form-group">
+                          <label>SKU *</label>
+                          <input
+                            required
+                            maxLength={100}
+                            value={variant.sku}
+                            onChange={(e) =>
+                              updateVariant(index, "sku", e.target.value)
+                            }
+                            placeholder="e.g. TSHIRT-BLK-M"
+                          />
+                        </div>
 
-                      <label>
-                        Size
-                        <input
-                          maxLength={50}
-                          value={variant.size ?? ""}
-                          onChange={(e) =>
-                            updateVariant(index, "size", e.target.value)
-                          }
-                          placeholder="e.g. M"
-                        />
-                      </label>
+                        <div className="product-form-group">
+                          <label>Barcode</label>
+                          <input
+                            maxLength={100}
+                            value={variant.barcode ?? ""}
+                            onChange={(e) =>
+                              updateVariant(index, "barcode", e.target.value)
+                            }
+                            placeholder="Enter barcode"
+                          />
+                        </div>
 
-                      {variants.length > 1 && (
-                        <button
-                          type="button"
-                          onClick={() => removeVariant(index)}
-                        >
-                          Remove Variant
-                        </button>
-                      )}
+                        <div className="product-form-group">
+                          <label>Color</label>
+                          <input
+                            maxLength={50}
+                            value={variant.color ?? ""}
+                            onChange={(e) =>
+                              updateVariant(index, "color", e.target.value)
+                            }
+                            placeholder="e.g. Black"
+                          />
+                        </div>
+
+                        <div className="product-form-group">
+                          <label>Size</label>
+                          <input
+                            maxLength={50}
+                            value={variant.size ?? ""}
+                            onChange={(e) =>
+                              updateVariant(index, "size", e.target.value)
+                            }
+                            placeholder="e.g. M"
+                          />
+                        </div>
+                      </div>
                     </div>
                   ))}
 
-                  <button type="button" onClick={addVariant}>
-                    Add Another Variant
+                  <button
+                    type="button"
+                    className="product-add-variant"
+                    onClick={addVariant}
+                  >
+                    + Add Another Variant
                   </button>
                 </div>
 
-                <div style={{ marginTop: "20px" }}>
-                  <button type="submit" disabled={savingProduct}>
-                    {savingProduct ? "Creating..." : "Create Product"}
+                {/* Form actions */}
+                <div className="product-form-actions">
+                  <button
+                    type="submit"
+                    className="product-form-submit"
+                    disabled={savingProduct}
+                  >
+                    {savingProduct ? "Adding..." : "Add Product"}
                   </button>
                 </div>
               </form>
@@ -458,20 +754,197 @@ export default function InventoryPage({
         <section className="integration-section">
           <div className="integration-section-heading">
             <h2>Products</h2>
-            <span>{products.length} products</span>
+            <span>
+              {filteredProducts.length} of {products.length} products
+            </span>
+            <label
+              style={{ display: "flex", alignItems: "center", gap: "8px" }}
+            >
+              <input
+                type="checkbox"
+                checked={
+                  filteredProducts.length > 0 &&
+                  filteredProducts.every((product) =>
+                    selectedProductIds.includes(product.id),
+                  )
+                }
+                onChange={toggleSelectAllProducts}
+              />
+              Select all visible
+            </label>
           </div>
 
-          {products.length === 0 ? (
-            <div className="integration-empty">No products registered yet.</div>
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
+              gap: "12px",
+              marginBottom: "20px",
+            }}
+          >
+            <select
+              value={filterStoreId}
+              onChange={(e) => setFilterStoreId(e.target.value)}
+            >
+              <option value="">All Stores</option>
+              {stores.map((store) => (
+                <option key={store.id} value={store.id}>
+                  {store.name} ({store.platform})
+                </option>
+              ))}
+            </select>
+
+            <input
+              placeholder="Filter by category"
+              value={filterCategory}
+              onChange={(e) => setFilterCategory(e.target.value)}
+            />
+
+            <input
+              placeholder="Filter by size"
+              value={filterSize}
+              onChange={(e) => setFilterSize(e.target.value)}
+            />
+
+            <input
+              placeholder="Filter by color"
+              value={filterColor}
+              onChange={(e) => setFilterColor(e.target.value)}
+            />
+
+            <select
+              value={filterBlocked}
+              onChange={(e) => setFilterBlocked(e.target.value)}
+            >
+              <option value="ALL">All Products</option>
+              <option value="BLOCKED">Blocked</option>
+              <option value="UNBLOCKED">Unblocked</option>
+            </select>
+
+            <button
+              type="button"
+              onClick={() => {
+                setFilterStoreId("");
+                setFilterCategory("");
+                setFilterSize("");
+                setFilterColor("");
+                setFilterBlocked("ALL");
+              }}
+            >
+              Clear Filters
+            </button>
+          </div>
+
+          {canUpdateInventory && selectedProductIds.length > 0 && (
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: "10px",
+                flexWrap: "wrap",
+                marginBottom: "20px",
+              }}
+            >
+              <span>{selectedProductIds.length} product(s) selected</span>
+
+              <button
+                type="button"
+                onClick={() => void handleBulkProductAction("block")}
+              >
+                Block Selected
+              </button>
+
+              <button
+                type="button"
+                onClick={() => void handleBulkProductAction("unblock")}
+              >
+                Unblock Selected
+              </button>
+            </div>
+          )}
+
+          {filteredProducts.length === 0 ? (
+            <div className="integration-empty">
+              {products.length === 0
+                ? "No products registered yet."
+                : "No products match the selected filters."}
+            </div>
           ) : (
             <div className="integration-store-grid">
-              {products.map((product) => (
+              {filteredProducts.map((product) => (
                 <div className="integration-store-card" key={product.id}>
+                  <label
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: "8px",
+                      marginBottom: "12px",
+                    }}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={selectedProductIds.includes(product.id)}
+                      onChange={() => toggleProductSelection(product.id)}
+                    />
+                    Select product
+                  </label>
                   <h3>{product.name}</h3>
+
+                  <p>
+                    Store:{" "}
+                    {stores.find((store) => store.id === product.storeId)
+                      ?.name ?? "Unknown store"}
+                  </p>
 
                   <p className="integration-platform">
                     {product.category || "Uncategorized"}
                   </p>
+
+                  {product.description && <p>{product.description}</p>}
+
+                  {editingProductId === product.id && canUpdateInventory && (
+                    <div className="product-edit-form">
+                      <h4>Edit Product Details</h4>
+                      <input
+                        value={editProductName}
+                        onChange={(e) => setEditProductName(e.target.value)}
+                        placeholder="Product name"
+                      />
+
+                      <textarea
+                        value={editProductDescription}
+                        onChange={(e) =>
+                          setEditProductDescription(e.target.value)
+                        }
+                        placeholder="Product description"
+                        rows={3}
+                      />
+
+                      <input
+                        value={editProductCategory}
+                        onChange={(e) => setEditProductCategory(e.target.value)}
+                        placeholder="Product category"
+                      />
+
+                      <div className="product-form-actions">
+                        <button
+                          type="button"
+                          className="product-form-submit"
+                          onClick={() => void handleUpdateProduct(product.id)}
+                        >
+                          Save Changes
+                        </button>
+
+                        <button
+                          type="button"
+                          className="product-form-cancel"
+                          onClick={cancelEditingProduct}
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </div>
+                  )}
 
                   <div className="integration-store-info">
                     <span>Variants</span>
@@ -481,6 +954,50 @@ export default function InventoryPage({
                   <div className="integration-store-info">
                     <span>Status</span>
                     <strong>{product.isActive ? "Active" : "Inactive"}</strong>
+                  </div>
+
+                  <div className="integration-store-info">
+                    <span>Ordering Status</span>
+                    <strong>
+                      {product.isBlocked ? "Blocked" : "Available"}
+                    </strong>
+                  </div>
+
+                  <div className="product-actions">
+                    {canUpdateInventory && (
+                      <>
+                        <button
+                          type="button"
+                          className="product-action-btn product-action-edit"
+                          onClick={() => startEditingProduct(product)}
+                        >
+                          Edit Product
+                        </button>
+
+                        <button
+                          type="button"
+                          className="product-action-btn product-action-delete"
+                          onClick={() => void handleDeleteProduct(product)}
+                          disabled={!product.isActive}
+                        >
+                          Delete Product
+                        </button>
+
+                        <button
+                          type="button"
+                          className={`product-action-btn ${
+                            product.isBlocked
+                              ? "product-action-unblock"
+                              : "product-action-block"
+                          }`}
+                          onClick={() => void handleToggleProductBlock(product)}
+                        >
+                          {product.isBlocked
+                            ? "Unblock Product"
+                            : "Block Product"}
+                        </button>
+                      </>
+                    )}
                   </div>
 
                   {product.variants.map((variant) => (
@@ -516,11 +1033,7 @@ export default function InventoryPage({
           )}
 
           {showWarehouseForm && canUpdateInventory && (
-            <form
-              onSubmit={handleCreateWarehouse}
-              className="integration-store-card"
-              style={{ marginBottom: "20px" }}
-            >
+            <form onSubmit={handleCreateWarehouse} className="warehouse-form">
               <h3>Create Warehouse</h3>
 
               <input
@@ -601,92 +1114,113 @@ export default function InventoryPage({
           )}
 
           {showStockForm && canUpdateInventory && (
-            <form
-              onSubmit={handleReceiveStock}
-              className="integration-store-card"
-              style={{ marginBottom: "20px" }}
-            >
-              <h3>Receive Stock</h3>
+            <form onSubmit={handleReceiveStock} className="receive-stock-form">
+              <div className="receive-stock-header">
+                <h3>Receive Stock</h3>
+                <p>
+                  Add incoming stock to a product variant in a selected
+                  warehouse.
+                </p>
+              </div>
 
-              <label>Product Variant</label>
-              <select
-                required
-                value={stockForm.variantId}
-                onChange={(e) =>
-                  setStockForm((current) => ({
-                    ...current,
-                    variantId: e.target.value,
-                  }))
-                }
-              >
-                <option value="">Select variant</option>
-                {products.flatMap((product) =>
-                  product.variants.map((variant) => (
-                    <option key={variant.id} value={variant.id}>
-                      {product.name} — {variant.sku}
-                    </option>
-                  )),
-                )}
-              </select>
+              <div className="receive-stock-fields">
+                <div className="receive-stock-group">
+                  <label htmlFor="stock-variant">Product Variant</label>
+                  <select
+                    id="stock-variant"
+                    required
+                    value={stockForm.variantId}
+                    onChange={(e) =>
+                      setStockForm((current) => ({
+                        ...current,
+                        variantId: e.target.value,
+                      }))
+                    }
+                  >
+                    <option value="">Select variant</option>
+                    {products.flatMap((product) =>
+                      product.variants.map((variant) => (
+                        <option key={variant.id} value={variant.id}>
+                          {product.name} — {variant.sku}
+                        </option>
+                      )),
+                    )}
+                  </select>
+                </div>
 
-              <label>Warehouse</label>
-              <select
-                required
-                value={stockForm.warehouseId}
-                onChange={(e) =>
-                  setStockForm((current) => ({
-                    ...current,
-                    warehouseId: e.target.value,
-                  }))
-                }
-              >
-                <option value="">Select warehouse</option>
-                {warehouses.map((warehouse) => (
-                  <option key={warehouse.id} value={warehouse.id}>
-                    {warehouse.name}
-                  </option>
-                ))}
-              </select>
+                <div className="receive-stock-group">
+                  <label htmlFor="stock-warehouse">Warehouse</label>
+                  <select
+                    id="stock-warehouse"
+                    required
+                    value={stockForm.warehouseId}
+                    onChange={(e) =>
+                      setStockForm((current) => ({
+                        ...current,
+                        warehouseId: e.target.value,
+                      }))
+                    }
+                  >
+                    <option value="">Select warehouse</option>
+                    {warehouses.map((warehouse) => (
+                      <option key={warehouse.id} value={warehouse.id}>
+                        {warehouse.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
 
-              <label>Quantity</label>
-              <input
-                required
-                type="number"
-                min="1"
-                max="1000000"
-                step="1"
-                value={stockForm.quantity}
-                onChange={(e) =>
-                  setStockForm((current) => ({
-                    ...current,
-                    quantity: e.target.value,
-                  }))
-                }
-              />
+                <div className="receive-stock-group receive-stock-quantity">
+                  <label htmlFor="stock-quantity">Quantity</label>
+                  <input
+                    id="stock-quantity"
+                    required
+                    type="number"
+                    min="1"
+                    max="1000000"
+                    step="1"
+                    value={stockForm.quantity}
+                    onChange={(e) =>
+                      setStockForm((current) => ({
+                        ...current,
+                        quantity: e.target.value,
+                      }))
+                    }
+                  />
+                </div>
 
-              <label>Reference (optional)</label>
-              <input
-                maxLength={150}
-                placeholder="e.g. Initial stock"
-                value={stockForm.reference}
-                onChange={(e) =>
-                  setStockForm((current) => ({
-                    ...current,
-                    reference: e.target.value,
-                  }))
-                }
-              />
+                <div className="receive-stock-group">
+                  <label htmlFor="stock-reference">Reference (optional)</label>
+                  <input
+                    id="stock-reference"
+                    maxLength={150}
+                    placeholder="e.g. Initial stock"
+                    value={stockForm.reference}
+                    onChange={(e) =>
+                      setStockForm((current) => ({
+                        ...current,
+                        reference: e.target.value,
+                      }))
+                    }
+                  />
+                </div>
+              </div>
 
-              <button
-                type="submit"
-                disabled={
-                  savingStock ||
-                  products.every((product) => product.variants.length === 0) ||
-                  warehouses.length === 0
-                }
-              >
-                {savingStock ? "Receiving..." : "Confirm Stock Receipt"}
-              </button>
+              <div className="receive-stock-actions">
+                <button
+                  type="submit"
+                  className="receive-stock-submit"
+                  disabled={
+                    savingStock ||
+                    products.every(
+                      (product) => product.variants.length === 0,
+                    ) ||
+                    warehouses.length === 0
+                  }
+                >
+                  {savingStock ? "Receiving..." : "Confirm Stock Receipt"}
+                </button>
+              </div>
             </form>
           )}
 

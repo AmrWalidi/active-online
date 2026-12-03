@@ -78,15 +78,30 @@ export async function createOrderService({
     }
 
     // Verify variants and warehouses belong to this organization.
+    // Verify variants, products, store ownership, and warehouses.
     for (const requirement of stockRequirements.values()) {
       const [variant, warehouse] = await Promise.all([
         tx.productVariant.findFirst({
           where: {
             id: requirement.variantId,
             organizationId,
-            product: { organizationId },
+            product: {
+              organizationId,
+              storeId: input.storeId,
+            },
+          },
+          include: {
+            product: {
+              select: {
+                id: true,
+                name: true,
+                isActive: true,
+                isBlocked: true,
+              },
+            },
           },
         }),
+
         tx.warehouse.findFirst({
           where: {
             id: requirement.warehouseId,
@@ -97,6 +112,14 @@ export async function createOrderService({
 
       if (!variant || !warehouse) {
         throw new Error("RESOURCE_NOT_FOUND");
+      }
+
+      if (!variant.product.isActive) {
+        throw new Error("PRODUCT_INACTIVE");
+      }
+
+      if (variant.product.isBlocked) {
+        throw new Error("PRODUCT_BLOCKED");
       }
     }
 

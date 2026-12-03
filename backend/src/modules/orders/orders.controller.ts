@@ -56,6 +56,20 @@ export async function createOrder(
         });
       }
 
+      if (error.message === "PRODUCT_BLOCKED") {
+        return res.status(409).json({
+          success: false,
+          message: "This product is currently blocked and cannot be ordered",
+        });
+      }
+
+      if (error.message === "PRODUCT_INACTIVE") {
+        return res.status(409).json({
+          success: false,
+          message: "This product is inactive and cannot be ordered",
+        });
+      }
+
       if (error.message === "INSUFFICIENT_STOCK") {
         return res.status(409).json({
           success: false,

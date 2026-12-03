@@ -134,6 +134,7 @@ model User {
   role         Role         @relation(fields: [roleId], references: [id])
 
   assignedStages        OrderStage[]   @relation("StageAssignee")
+  blockedProducts       Product[]      @relation("ProductBlocker")
   assignedNotifications Notification[] @relation("NotificationAssignee")
   activityLogs          ActivityLog[]
 
@@ -192,7 +193,7 @@ model IntegrationSyncLog {
   message         String?
   createdAt       DateTime              @default(now())
 
-  store Store @relation(fields: [storeId],references: [id],onDelete: Cascade)
+  store Store @relation(fields: [storeId], references: [id], onDelete: Cascade)
 
   @@index([storeId, createdAt])
   @@index([status, createdAt])
@@ -211,8 +212,9 @@ model Store {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  organization Organization @relation(fields: [organizationId], references: [id])
-  orders       Order[]
+  organization        Organization         @relation(fields: [organizationId], references: [id])
+  orders              Order[]
+  products            Product[]
   integrationSyncLogs IntegrationSyncLog[]
 
   @@unique([organizationId, platform, externalStoreId])
@@ -222,19 +224,30 @@ model Store {
 model Product {
   id             String @id @default(uuid()) @db.Uuid
   organizationId String @db.Uuid
+  storeId        String @db.Uuid
 
   name        String
   description String?
   category    String?
   isActive    Boolean @default(true)
 
+  isBlocked   Boolean   @default(false)
+  blockedAt   DateTime?
+  blockedById String?   @db.Uuid
+  blockReason String?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   organization Organization     @relation(fields: [organizationId], references: [id])
+  store        Store            @relation(fields: [storeId], references: [id])
   variants     ProductVariant[]
 
+  blockedBy User? @relation("ProductBlocker", fields: [blockedById], references: [id])
+
   @@index([organizationId, name])
+  @@index([storeId])
+  @@index([organizationId, isBlocked])
 }
 
 model ProductVariant {
@@ -319,7 +332,7 @@ model Order {
   orderNumber     String
   externalOrderId String?
   idempotencyKey  String?
-  source OrderSource @default(MANUAL)
+  source          OrderSource @default(MANUAL)
 
   status OrderStatus @default(NEW)
 
@@ -335,17 +348,17 @@ model Order {
   organization Organization @relation(fields: [organizationId], references: [id])
   store        Store        @relation(fields: [storeId], references: [id])
 
-  items          OrderItem[]
-  stages         OrderStage[]
-  costs          OrderCost[]
-  stockMovements StockMovement[]
+  items              OrderItem[]
+  stages             OrderStage[]
+  costs              OrderCost[]
+  stockMovements     StockMovement[]
   expectedDeliveryAt DateTime?
 
   @@unique([organizationId, orderNumber])
   @@unique([organizationId, idempotencyKey])
+  @@unique([storeId, externalOrderId])
   @@index([organizationId, status, createdAt])
   @@index([storeId, createdAt])
-  @@unique([storeId, externalOrderId])
 }
 
 model OrderItem {

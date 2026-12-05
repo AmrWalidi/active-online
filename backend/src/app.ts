@@ -3,8 +3,6 @@ import cors from "cors";
 import helmet from "helmet";
 
 import authRoutes from "./modules/auth/auth.routes";
-import { authenticate } from "./middleware/authenticate";
-import { requirePermission } from "./middleware/authorize";
 import productRoutes from "./modules/products/products.routes";
 import warehouseRoutes from "./modules/inventory/warehouse.routes";
 import inventoryRoutes from "./modules/inventory/inventory.routes";
@@ -13,6 +11,7 @@ import dashboardRoutes from "./modules/dashboard/dashboard.routes";
 import storesRoutes from "./modules/stores/stores.routes";
 import integrationsRoutes from "./modules/integrations/integrations.routes";
 import usersRoutes from "./modules/users/users.routes";
+import financeRoutes from "./modules/finance/finance.routes";
 import notificationRoutes from "./modules/notifications/notifications.routes";
 import auditRoutes from "./modules/audit/audit.routes";
 
@@ -50,6 +49,9 @@ app.use("/api/inventory", inventoryRoutes);
 
 // Orders
 app.use("/api/orders", orderRoutes);
+
+// Finance
+app.use("/api", financeRoutes);
 
 //dashboard
 app.use("/api/dashboard", dashboardRoutes);

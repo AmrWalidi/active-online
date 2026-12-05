@@ -1,7 +1,10 @@
 import { Request, Response, NextFunction } from "express";
 import { Prisma, NotificationType, NotificationStatus } from "@prisma/client";
 import { prisma } from "../../config/prisma";
-import { createOrderCostSchema } from "./finance.schemas";
+import {
+  createOrderCostSchema,
+  updateOrderCostSchema,
+} from "./finance.schemas";
 
 function getParam(value: string | string[] | undefined): string | null {
   return typeof value === "string" ? value : null;
@@ -138,6 +141,130 @@ export async function addOrderCost(
         success: false,
         message: "Order not found",
       });
+    }
+
+    next(error);
+  }
+}
+
+// PATCH /api/orders/:id/costs/:costId
+export async function updateOrderCost(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) {
+  try {
+    const { organizationId, id: userId } = req.user!;
+
+    const orderId = getParam(req.params.id);
+    const costId = getParam(req.params.costId);
+
+    if (!orderId || !costId) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid order or cost ID",
+      });
+    }
+
+    const validation = updateOrderCostSchema.safeParse(req.body);
+
+    if (!validation.success) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid cost information",
+        errors: validation.error.flatten(),
+      });
+    }
+
+    const { type, amount, note } = validation.data;
+
+    const result = await prisma.$transaction(async (tx) => {
+      const order = await tx.order.findFirst({
+        where: {
+          id: orderId,
+          organizationId,
+        },
+        select: {
+          id: true,
+        },
+      });
+
+      if (!order) {
+        throw new Error("ORDER_NOT_FOUND");
+      }
+
+      const existingCost = await tx.orderCost.findFirst({
+        where: {
+          id: costId,
+          orderId,
+        },
+      });
+
+      if (!existingCost) {
+        throw new Error("COST_NOT_FOUND");
+      }
+
+      const updatedCost = await tx.orderCost.update({
+        where: {
+          id: costId,
+        },
+        data: {
+          type,
+          amount: new Prisma.Decimal(amount),
+          note,
+        },
+      });
+
+      await tx.activityLog.create({
+        data: {
+          action: "ORDER_COST_UPDATED",
+          entityType: "OrderCost",
+          entityId: costId,
+          metadata: {
+            orderId,
+            previous: {
+              type: existingCost.type,
+              amount: existingCost.amount.toString(),
+              note: existingCost.note,
+            },
+            updated: {
+              type,
+              amount,
+              note: note ?? null,
+            },
+          },
+          user: {
+            connect: { id: userId },
+          },
+          organization: {
+            connect: { id: organizationId },
+          },
+        },
+      });
+
+      return updatedCost;
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: "Order cost updated successfully",
+      data: result,
+    });
+  } catch (error) {
+    if (error instanceof Error) {
+      if (error.message === "ORDER_NOT_FOUND") {
+        return res.status(404).json({
+          success: false,
+          message: "Order not found",
+        });
+      }
+
+      if (error.message === "COST_NOT_FOUND") {
+        return res.status(404).json({
+          success: false,
+          message: "Order cost not found",
+        });
+      }
     }
 
     next(error);

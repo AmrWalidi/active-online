@@ -141,6 +141,7 @@ export async function getOrders(
             },
           },
           stages: true,
+          costs: true,
         },
         orderBy: {
           createdAt: "desc",

@@ -1,0 +1,254 @@
+.cost-manager-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 20px;
+  background: rgba(15, 23, 42, 0.55);
+  overflow-y: auto;
+}
+
+.cost-manager {
+  width: 100%;
+  max-width: 850px;
+  max-height: 90vh;
+  overflow-y: auto;
+  background: #ffffff;
+  border-radius: 12px;
+  padding: 24px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.2);
+}
+
+.cost-manager-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  padding-bottom: 18px;
+  border-bottom: 1px solid #e5e7eb;
+}
+
+.cost-manager-header h2 {
+  margin: 0;
+  font-size: 21px;
+  color: #111827;
+}
+
+.cost-manager-header p {
+  margin: 6px 0 0;
+  color: #6b7280;
+  font-size: 13px;
+}
+
+.cost-manager-close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border: none;
+  border-radius: 7px;
+  background: #f3f4f6;
+  color: #374151;
+  cursor: pointer;
+}
+
+.cost-manager-close:hover {
+  background: #e5e7eb;
+}
+
+.cost-manager-summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin: 20px 0;
+}
+
+.cost-manager-summary > div {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px;
+  background: #f9fafb;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+}
+
+.cost-manager-summary span {
+  color: #6b7280;
+  font-size: 12px;
+}
+
+.cost-manager-summary strong {
+  color: #111827;
+  font-size: 15px;
+}
+
+.cost-form {
+  padding: 20px;
+  background: #f9fafb;
+  border: 1px solid #e5e7eb;
+  border-radius: 9px;
+}
+
+.cost-form h3,
+.cost-list h3 {
+  margin: 0 0 16px;
+  color: #111827;
+  font-size: 16px;
+}
+
+.cost-form-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+
+.cost-form-fields label {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  color: #374151;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.cost-form-fields label:last-child {
+  grid-column: 1 / -1;
+}
+
+.cost-form-fields input,
+.cost-form-fields select {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #111827;
+  font-size: 13px;
+  outline: none;
+}
+
+.cost-form-fields input:focus,
+.cost-form-fields select:focus {
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.12);
+}
+
+.cost-form-actions {
+  display: flex;
+  gap: 9px;
+  margin-top: 16px;
+}
+
+.cost-form-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 10px 15px;
+  border: none;
+  border-radius: 6px;
+  background: #2563eb;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.cost-form-actions button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.cost-form-actions .cost-cancel-button {
+  background: #e5e7eb;
+  color: #374151;
+}
+
+.cost-list {
+  margin-top: 24px;
+}
+
+.cost-list-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 15px 4px;
+  border-bottom: 1px solid #e5e7eb;
+}
+
+.cost-list-details {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.cost-list-details strong {
+  color: #111827;
+  font-size: 14px;
+}
+
+.cost-list-details span {
+  color: #6b7280;
+  font-size: 12px;
+}
+
+.cost-list-details small {
+  color: #374151;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.cost-list-actions {
+  display: flex;
+  gap: 7px;
+}
+
+.cost-list-actions button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border: 1px solid #bfdbfe;
+  border-radius: 6px;
+  background: #eff6ff;
+  color: #2563eb;
+  cursor: pointer;
+}
+
+.cost-list-actions button:hover {
+  background: #dbeafe;
+}
+
+.cost-list-actions .cost-delete-button {
+  border-color: #fecaca;
+  background: #fef2f2;
+  color: #dc2626;
+}
+
+.cost-list-actions .cost-delete-button:hover {
+  background: #fee2e2;
+}
+
+@media (max-width: 650px) {
+  .cost-manager {
+    padding: 16px;
+  }
+
+  .cost-manager-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .cost-form-fields {
+    grid-template-columns: 1fr;
+  }
+
+  .cost-form-fields label:last-child {
+    grid-column: auto;
+  }
+}

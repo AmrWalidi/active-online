@@ -9,6 +9,7 @@ import NotificationsPage from "./pages/Notifications/NotificationsPage";
 import StoresPage from "./pages/Stores/StoresPage";
 import InventoryPage from "./pages/Inventory/InventoryPage";
 import ProductionPage from "./pages/production/ProductionPage";
+import FinancePage from "./pages/Finance/FinancePage";
 
 import type { AuthUser, LoginResponse } from "./types/auth";
 import type { PageKey } from "./components/layout/Sidebar";
@@ -107,6 +108,16 @@ function App() {
   if (activePage === "employees") {
     return (
       <EmployeesPage
+        user={user}
+        onLogout={handleLogout}
+        activePage={activePage}
+        onNavigate={setActivePage}
+      />
+    );
+  }
+  if (activePage === "finance") {
+    return (
+      <FinancePage
         user={user}
         onLogout={handleLogout}
         activePage={activePage}

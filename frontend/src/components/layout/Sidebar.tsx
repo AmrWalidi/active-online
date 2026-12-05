@@ -22,7 +22,8 @@ export type PageKey =
   | "employees"
   | "notifications"
   | "inventory"
-  | "production";
+  | "production"
+  | "finance";
 
 interface SidebarProps {
   activePage: PageKey;
@@ -75,6 +76,7 @@ const navigation = [
   },
   {
     label: "Finance",
+    page: "finance" as const,
     icon: Wallet,
     permission: "finance.read",
   },

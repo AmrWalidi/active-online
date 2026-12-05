@@ -32,6 +32,25 @@ export interface OrderItem {
   variant: OrderProduct;
 }
 
+export interface OrderCostSummary {
+  id: string;
+  orderId: string;
+  type:
+    | "PRODUCT"
+    | "PRINTING"
+    | "PACKAGING"
+    | "PLATFORM_COMMISSION"
+    | "SHIPPING"
+    | "TAX"
+    | "ADVERTISING"
+    | "RETURN"
+    | "OTHER";
+  amount: string;
+  note: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface Order {
   id: string;
   orderNumber: string;
@@ -45,6 +64,7 @@ export interface Order {
   createdAt: string;
   store: OrderStore;
   items?: OrderItem[];
+  costs?: OrderCostSummary[];
 }
 
 export interface OrdersResponse {

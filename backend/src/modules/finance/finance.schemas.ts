@@ -25,4 +25,8 @@ export const createOrderCostSchema = z.object({
   note: z.string().trim().max(500).optional().nullable(),
 });
 
+export const updateOrderCostSchema = createOrderCostSchema;
+
+export type UpdateOrderCostInput = z.infer<typeof updateOrderCostSchema>;
+
 export type CreateOrderCostInput = z.infer<typeof createOrderCostSchema>;

@@ -35,6 +35,7 @@ interface EmployeesPageProps {
       | "stores"
       | "inventory"
       | "production"
+      | "finance"
       | "notifications",
   ) => void;
 }
@@ -208,15 +209,15 @@ export default function EmployeesPage({
           <div className="employees-header-actions">
             {canManageEmployees && (
               <button
-                className="add-employee-button"
+                className={`add-action-toggle ${showCreateForm ? "cancel" : ""}`}
                 onClick={() => {
                   setEditingEmployee(null);
                   setFormError("");
                   setFormSuccess("");
-                  setShowCreateForm(true);
+                  setShowCreateForm(!showCreateForm);
                 }}
               >
-                Add Employee
+                {showCreateForm ? "Cancel" : "Add Employee"}
               </button>
             )}
 
@@ -344,13 +345,6 @@ export default function EmployeesPage({
               {formError && <p className="employees-error">{formError}</p>}
 
               <div className="employee-form-actions">
-                <button
-                  type="button"
-                  className="refresh-button"
-                  onClick={() => setShowCreateForm(false)}
-                >
-                  Cancel
-                </button>
                 {canManageEmployees && showCreateForm && (
                   <button
                     type="submit"

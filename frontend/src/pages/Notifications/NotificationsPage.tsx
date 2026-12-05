@@ -105,7 +105,7 @@ export default function NotificationsPage({
           </div>
 
           <button
-            className="notification-refresh-button"
+            className="refresh-button"
             onClick={loadNotifications}
             disabled={loading}
           >

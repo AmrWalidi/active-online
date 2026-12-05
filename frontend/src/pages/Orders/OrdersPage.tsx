@@ -10,6 +10,8 @@ import MainLayout from "../../components/layout/MainLayout";
 import type { AuthUser } from "../../types/auth";
 import type { PageKey } from "../../components/layout/Sidebar";
 
+import "./OrdersPage.css";
+
 const statuses: OrderStatus[] = [
   "NEW",
   "PROCESSING",

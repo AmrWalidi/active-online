@@ -773,15 +773,7 @@ export default function InventoryPage({
               Select all visible
             </label>
           </div>
-
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
-              gap: "12px",
-              marginBottom: "20px",
-            }}
-          >
+          <div className="product-filters">
             <select
               value={filterStoreId}
               onChange={(e) => setFilterStoreId(e.target.value)}
@@ -823,6 +815,7 @@ export default function InventoryPage({
 
             <button
               type="button"
+              className="product-filter-clear"
               onClick={() => {
                 setFilterStoreId("");
                 setFilterCategory("");
@@ -1024,7 +1017,7 @@ export default function InventoryPage({
 
           {canUpdateInventory && (
             <button
-              className="integration-refresh-button"
+              className={`add-action-toggle ${showWarehouseForm ? "cancel" : ""}`}
               onClick={() => setShowWarehouseForm((current) => !current)}
             >
               <Plus size={16} />
@@ -1105,7 +1098,7 @@ export default function InventoryPage({
 
           {canUpdateInventory && (
             <button
-              className="integration-refresh-button"
+              className={`add-action-toggle ${showStockForm ? "cancel" : ""}`}
               onClick={() => setShowStockForm((current) => !current)}
             >
               <Plus size={16} />

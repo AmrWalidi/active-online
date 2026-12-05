@@ -13,6 +13,8 @@ import {
 } from "../../services/storeServices";
 
 import type { StorePlatform } from "../../types/integration";
+
+import "./StoresPage.css";
 interface StoresPageProps {
   user: AuthUser;
   onLogout: () => void;
@@ -167,7 +169,7 @@ export default function StoresPage({
           <div style={{ display: "flex", gap: "10px" }}>
             {canManageStores && (
               <button
-                className="integration-refresh-button"
+                className={`add-action-toggle ${showCreateForm ? "cancel" : ""}`}
                 onClick={() => {
                   setEditingStoreId(null);
                   setFormData({
@@ -200,15 +202,8 @@ export default function StoresPage({
               <h2>{editingStoreId ? "Edit Store" : "Add New Store"}</h2>
             </div>
 
-            <form
-              onSubmit={handleCreateStore}
-              style={{
-                display: "grid",
-                gap: "16px",
-                maxWidth: "500px",
-              }}
-            >
-              <div>
+            <form onSubmit={handleCreateStore} className="store-form">
+              <div className="store-form-group">
                 <label htmlFor="store-name">Store Name</label>
                 <input
                   id="store-name"
@@ -226,7 +221,7 @@ export default function StoresPage({
                 />
               </div>
 
-              <div>
+              <div className="store-form-group">
                 <label htmlFor="store-platform">Marketplace Platform</label>
                 <select
                   id="store-platform"
@@ -247,7 +242,7 @@ export default function StoresPage({
                 </select>
               </div>
 
-              <div>
+              <div className="store-form-group">
                 <label htmlFor="external-store-id">
                   External Store ID (Optional)
                 </label>
@@ -268,7 +263,7 @@ export default function StoresPage({
 
               <button
                 type="submit"
-                className="integration-refresh-button"
+                className="store-form-submit"
                 disabled={saving}
               >
                 {saving
@@ -356,7 +351,7 @@ export default function StoresPage({
                   {canManageStores && (
                     <button
                       type="button"
-                      className="integration-refresh-button"
+                      className="store-edit-button"
                       onClick={() => handleEditStore(store)}
                     >
                       Edit Store

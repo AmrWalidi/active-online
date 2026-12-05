@@ -539,6 +539,43 @@ td strong {
   cursor: pointer;
 }
 
+.add-action-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  align-self: flex-start;
+  flex: 0 0 auto;
+  width: fit-content;
+  padding: 11px 20px;
+  color: #ffffff;
+  background: #2563eb;
+  border: 1px solid #2563eb;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.add-action-toggle:hover {
+  background: #1d4ed8;
+  border-color: #1d4ed8;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 10px rgba(37, 99, 235, 0.2);
+}
+
+.add-action-toggle.cancel {
+  color: #374151;
+  background: #f3f4f6;
+  border-color: #e5e7eb;
+}
+
+.add-action-toggle.cancel:hover {
+  background: #e5e7eb;
+  border-color: #d1d5db;
+  box-shadow: none;
+}
+
 @media (max-width: 1100px) {
   .stats-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -863,7 +900,7 @@ td strong {
   display: flex;
   flex-direction: column;
   gap: 5px;
-  margin-top: 13px;
+  margin: 10px 0;
 }
 
 .integration-store-info strong {

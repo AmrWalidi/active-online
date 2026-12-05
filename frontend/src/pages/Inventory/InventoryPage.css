@@ -384,33 +384,85 @@
   box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
 }
 
-/* ========================================
-   RESPONSIVE
-======================================== */
+.product-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+  margin-bottom: 20px;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+}
 
-@media (max-width: 640px) {
-  .product-form {
-    padding: 18px;
-  }
+.product-filters input,
+.product-filters select {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 11px 13px;
+  border: 1px solid #d1d5db;
+  border-radius: 7px;
+  background-color: #f9fafb;
+  color: #374151;
+  font-size: 13px;
+  font-weight: 500;
+  outline: none;
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease,
+    background-color 0.2s ease;
+}
 
-  .product-form-grid {
+.product-filters input::placeholder {
+  color: #9ca3af;
+}
+
+.product-filters input:hover,
+.product-filters select:hover {
+  border-color: #93c5fd;
+  background-color: #ffffff;
+}
+
+.product-filters input:focus,
+.product-filters select:focus {
+  border-color: #3b82f6;
+  background-color: #ffffff;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.12);
+}
+
+.product-filter-clear {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 10px 16px;
+  border: 1px solid #d1d5db;
+  border-radius: 7px;
+  background: #f3f4f6;
+  color: #4b5563;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.product-filter-clear:hover {
+  background: #e5e7eb;
+  border-color: #9ca3af;
+  color: #1f2937;
+}
+
+.product-filter-clear:active {
+  transform: translateY(1px);
+}
+
+.product-filter-clear:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15);
+}
+
+@media (max-width: 600px) {
+  .product-filters {
     grid-template-columns: 1fr;
-  }
-
-  .product-form-actions {
-    justify-content: stretch;
-  }
-
-  .product-form-actions button {
-    flex: 1;
-  }
-
-  .product-variant-card {
-    padding: 13px;
-  }
-
-  .product-variants-header {
-    align-items: flex-start;
+    padding: 14px;
   }
 }
 
@@ -590,7 +642,35 @@
   cursor: not-allowed;
 }
 
+/* ========================================
+   RESPONSIVE
+======================================== */
+
 @media (max-width: 640px) {
+  .product-form {
+    padding: 18px;
+  }
+
+  .product-form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .product-form-actions {
+    justify-content: stretch;
+  }
+
+  .product-form-actions button {
+    flex: 1;
+  }
+
+  .product-variant-card {
+    padding: 13px;
+  }
+
+  .product-variants-header {
+    align-items: flex-start;
+  }
+
   .receive-stock-form {
     padding: 18px;
   }

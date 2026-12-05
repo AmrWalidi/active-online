@@ -2,7 +2,7 @@ import { useState } from "react";
 
 import LoginPage from "./pages/LoginPage/LoginPage";
 import DashboardPage from "./pages/Dashboard/DashboardPage";
-import OrdersPage from "./pages/Orders/OrderPage";
+import OrdersPage from "./pages/Orders/OrdersPage";
 import IntegrationsPage from "./pages/integrations/IntegrationPage";
 import EmployeesPage from "./pages/Employees/EmployeesPage";
 import NotificationsPage from "./pages/Notifications/NotificationsPage";

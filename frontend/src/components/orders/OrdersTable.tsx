@@ -1,5 +1,6 @@
 import { Eye } from "lucide-react";
 import type { Order, OrderStatus } from "../../types/order";
+import "./OrdersTable.css";
 
 interface OrdersTableProps {
   orders: Order[];

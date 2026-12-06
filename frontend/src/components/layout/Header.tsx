@@ -1,4 +1,4 @@
-import { Bell, LogOut } from "lucide-react";
+import { LogOut } from "lucide-react";
 import type { AuthUser } from "../../types/auth";
 
 interface HeaderProps {
@@ -15,10 +15,6 @@ export default function Header({ user, onLogout }: HeaderProps) {
       </div>
 
       <div className="header-actions">
-        <button className="icon-button" title="Notifications">
-          <Bell size={19} />
-        </button>
-
         <div className="header-user">
           <div className="user-avatar">{user.name.charAt(0).toUpperCase()}</div>
 

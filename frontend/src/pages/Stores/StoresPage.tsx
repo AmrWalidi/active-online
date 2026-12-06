@@ -38,6 +38,9 @@ export default function StoresPage({
     externalStoreId: "",
   });
   const [editingStoreId, setEditingStoreId] = useState<string | null>(null);
+  const [updatingStatusStoreId, setUpdatingStatusStoreId] = useState<
+    string | null
+  >(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
@@ -115,6 +118,33 @@ export default function StoresPage({
     });
     setShowCreateForm(true);
     setError("");
+  }
+
+  async function handleStoreStatusChange(store: IntegrationStore) {
+    if (!canManageStores) return;
+
+    const nextStatus = store.status === "ACTIVE" ? "INACTIVE" : "ACTIVE";
+
+    try {
+      setUpdatingStatusStoreId(store.id);
+      setError("");
+
+      const response = await updateStore(store.id, {
+        status: nextStatus,
+      });
+
+      setStores((currentStores) =>
+        currentStores.map((currentStore) =>
+          currentStore.id === store.id ? response.data : currentStore,
+        ),
+      );
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Failed to update store status.",
+      );
+    } finally {
+      setUpdatingStatusStoreId(null);
+    }
   }
 
   useEffect(() => {
@@ -349,13 +379,34 @@ export default function StoresPage({
                     <strong>{formatDate(store.lastSyncedAt)}</strong>
                   </div>
                   {canManageStores && (
-                    <button
-                      type="button"
-                      className="store-edit-button"
-                      onClick={() => handleEditStore(store)}
-                    >
-                      Edit Store
-                    </button>
+                    <div className="store-card-actions">
+                      <button
+                        type="button"
+                        className="store-edit-button"
+                        onClick={() => handleEditStore(store)}
+                      >
+                        Edit Store
+                      </button>
+
+                      {store.status !== "ERROR" && (
+                        <button
+                          type="button"
+                          className={`store-status-button ${
+                            store.status === "ACTIVE"
+                              ? "deactivate"
+                              : "activate"
+                          }`}
+                          onClick={() => handleStoreStatusChange(store)}
+                          disabled={updatingStatusStoreId === store.id}
+                        >
+                          {updatingStatusStoreId === store.id
+                            ? "Updating..."
+                            : store.status === "ACTIVE"
+                              ? "Deactivate"
+                              : "Activate"}
+                        </button>
+                      )}
+                    </div>
                   )}
                 </div>
               ))}

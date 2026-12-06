@@ -12,7 +12,7 @@ export const updateStoreSchema = z
     name: z.string().trim().min(2).max(150).optional(),
     platform: z.nativeEnum(StorePlatform).optional(),
     externalStoreId: z.string().trim().max(150).nullable().optional(),
-    status: z.nativeEnum(StoreStatus).optional(),
+    status: z.enum(StoreStatus).optional(),
   })
   .refine((data) => Object.keys(data).length > 0, {
     message: "At least one field must be provided.",

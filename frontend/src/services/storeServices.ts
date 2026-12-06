@@ -1,6 +1,5 @@
 import { apiRequest } from "./api";
 import type { IntegrationStore, StorePlatform } from "../types/integration";
-
 interface StoreResponse {
   success: boolean;
   message: string;
@@ -13,7 +12,9 @@ export interface CreateStoreInput {
   externalStoreId?: string | null;
 }
 
-export type UpdateStoreInput = Partial<CreateStoreInput>;
+export type UpdateStoreInput = Partial<CreateStoreInput> & {
+  status?: "ACTIVE" | "INACTIVE";
+};
 
 export async function getStores() {
   return apiRequest<{

@@ -5,11 +5,13 @@ import {
   marketplaceOrderSchema,
   trendyolOrderSyncSchema,
 } from "./../integrations.schemas";
-import { recordSyncLog } from "./../integrations.controller";
+import { recordSyncLog } from "./integrations.controller";
 import { syncTrendyolOrders } from "./../services/trendyol/trendyol-order-sync.service";
 import { importTrendyolOrder } from "./../services/order-import.service";
 import { retryFailedTrendyolOrders } from "./../services/trendyol/trendyol-order-retry.service";
 import { syncTrendyolProducts } from "./../services/trendyol/trendyol-product-sync.service";
+import { syncTrendyolStock } from "../services/trendyol/trendyol-stock-sync.service";
+import { checkTrendyolStockBatch } from "../services/trendyol/trendyol-stock-batch-status.service";
 
 export async function receiveTrendyolOrder(req: Request, res: Response) {
   let storeId: string | undefined;
@@ -397,6 +399,115 @@ export async function syncTrendyolProductsController(
     return res.status(500).json({
       success: false,
       message: "Failed to synchronize Trendyol products",
+    });
+  }
+}
+
+export async function syncTrendyolStockController(req: Request, res: Response) {
+  try {
+    if (!req.user) {
+      return res.status(401).json({
+        success: false,
+        message: "Unauthorized",
+      });
+    }
+
+    const storeId = req.params.storeId;
+
+    if (typeof storeId !== "string" || !storeId.trim()) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid store ID",
+      });
+    }
+
+    const result = await syncTrendyolStock({
+      organizationId: req.user.organizationId,
+      storeId,
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: "Trendyol stock synchronization completed",
+      data: result,
+    });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Unknown error";
+
+    if (message === "STORE_NOT_AVAILABLE") {
+      return res.status(404).json({
+        success: false,
+        message: "Active Trendyol store not found",
+      });
+    }
+
+    console.error("Trendyol stock synchronization failed:", message);
+
+    return res.status(500).json({
+      success: false,
+      message: "Trendyol stock synchronization failed",
+      error: message,
+    });
+  }
+}
+
+export async function checkTrendyolStockBatchController(
+  req: Request,
+  res: Response,
+) {
+  try {
+    if (!req.user) {
+      return res.status(401).json({
+        success: false,
+        message: "Authentication required",
+      });
+    }
+
+    const jobId = req.params.jobId;
+
+    if (typeof jobId !== "string" || !jobId.trim()) {
+      return res.status(400).json({
+        success: false,
+        message: "Valid synchronization job ID is required",
+      });
+    }
+
+    const result = await checkTrendyolStockBatch({
+      organizationId: req.user.organizationId,
+      jobId,
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: "Trendyol stock batch status retrieved",
+      data: result,
+    });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Unknown error";
+
+    if (message === "SYNC_JOB_NOT_FOUND") {
+      return res.status(404).json({
+        success: false,
+        message: "Synchronization job not found",
+      });
+    }
+
+    if (
+      message === "SYNC_JOB_NOT_RUNNING" ||
+      message === "TRENDYOL_BATCH_REQUEST_ID_MISSING" ||
+      message === "INVALID_MARKETPLACE_PLATFORM"
+    ) {
+      return res.status(400).json({
+        success: false,
+        message,
+      });
+    }
+
+    console.error("Trendyol stock batch status check failed:", message);
+
+    return res.status(500).json({
+      success: false,
+      message: "Unable to retrieve Trendyol stock batch status",
     });
   }
 }

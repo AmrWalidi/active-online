@@ -1,9 +1,12 @@
+import { Request, Response } from "express";
 import {
   IntegrationSyncStatus,
   NotificationType,
   NotificationStatus,
 } from "@prisma/client";
-import { prisma } from "../../config/prisma";
+import { prisma } from "../../../config/prisma";
+
+import { compareMarketplaceStock } from "../services/marketplace-stock-comparison.service";
 
 export async function recordSyncLog(data: {
   storeId: string;
@@ -55,5 +58,58 @@ export async function recordSyncLog(data: {
   } catch (error) {
     // Logging failure must not undo an already-created order.
     console.error("Failed to record integration sync log:", error);
+  }
+}
+
+export async function compareMarketplaceStockController(
+  req: Request,
+  res: Response,
+) {
+  try {
+    // Ensure the request is authenticated.
+    if (!req.user) {
+      return res.status(401).json({
+        success: false,
+        message: "Unauthorized",
+      });
+    }
+
+    // Express route parameters can be string or string[].
+    const storeId = req.params.storeId;
+
+    if (typeof storeId !== "string" || !storeId.trim()) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid store ID",
+      });
+    }
+
+    const result = await compareMarketplaceStock({
+      organizationId: req.user.organizationId,
+      storeId,
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: "Marketplace stock comparison completed",
+      data: result,
+    });
+  } catch (error) {
+    if (
+      error instanceof Error &&
+      error.message === "STORE_NOT_FOUND_OR_INACTIVE"
+    ) {
+      return res.status(404).json({
+        success: false,
+        message: "Store not found or inactive",
+      });
+    }
+
+    console.error("Marketplace stock comparison failed:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to compare marketplace stock",
+    });
   }
 }

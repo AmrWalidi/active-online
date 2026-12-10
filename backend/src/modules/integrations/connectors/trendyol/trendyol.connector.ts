@@ -14,6 +14,7 @@ import {
   StockUpdate,
   PriceUpdate,
   SyncResult,
+  StockBatchResult,
 } from "../../core/marketplace.types";
 
 import { TrendyolClient } from "./trendyol.client";
@@ -28,7 +29,7 @@ export class TrendyolConnector implements MarketplaceConnector {
     supportsOrderFetch: true,
     supportsProductFetch: true,
     supportsStockFetch: true,
-    supportsStockUpdate: false,
+    supportsStockUpdate: true,
     supportsPriceUpdate: false,
     supportsProductPublish: false,
     supportsListingStatusUpdate: false,
@@ -71,8 +72,61 @@ export class TrendyolConnector implements MarketplaceConnector {
     return fetchTrendyolStock(this.client, params);
   }
 
-  async updateStock(_items: StockUpdate[]): Promise<SyncResult> {
-    throw new Error("Trendyol stock updates are not implemented yet");
+  async updateStock(items: StockUpdate[]): Promise<SyncResult> {
+    if (!items.length) {
+      throw new Error("STOCK_UPDATE_ITEMS_REQUIRED");
+    }
+
+    if (items.length > 1000) {
+      throw new Error("TRENDYOL_MAXIMUM_BATCH_SIZE_EXCEEDED");
+    }
+
+    const barcodes = new Set<string>();
+
+    const validatedItems = items.map((item) => {
+      const barcode = item.barcode?.trim();
+
+      if (!barcode) {
+        throw new Error("TRENDYOL_BARCODE_REQUIRED");
+      }
+
+      if (!Number.isInteger(item.quantity) || item.quantity < 0) {
+        throw new Error("INVALID_STOCK_QUANTITY");
+      }
+
+      if (barcodes.has(barcode)) {
+        throw new Error("DUPLICATE_TRENDYOL_BARCODE");
+      }
+
+      barcodes.add(barcode);
+
+      return {
+        barcode,
+        quantity: item.quantity,
+      };
+    });
+
+    const response = await this.client.request<{
+      batchRequestId: string;
+    }>(
+      `/integration/inventory/sellers/${this.client.getSellerId()}/products/price-and-inventory`,
+      {
+        method: "POST",
+        body: {
+          items: validatedItems,
+        },
+      },
+    );
+
+    if (!response?.batchRequestId) {
+      throw new Error("TRENDYOL_BATCH_REQUEST_ID_MISSING");
+    }
+
+    return {
+      success: true,
+      message: "Trendyol stock update batch accepted",
+      externalId: response.batchRequestId,
+    };
   }
 
   async updatePrices(_items: PriceUpdate[]): Promise<SyncResult> {
@@ -88,5 +142,9 @@ export class TrendyolConnector implements MarketplaceConnector {
     _status: "ACTIVE" | "INACTIVE",
   ): Promise<SyncResult> {
     throw new Error("Trendyol listing status updates are not implemented yet");
+  }
+
+  async getStockBatchResult(batchRequestId: string): Promise<StockBatchResult> {
+    return this.client.getStockBatchResult(batchRequestId);
   }
 }

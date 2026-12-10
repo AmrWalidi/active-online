@@ -90,6 +90,7 @@ export interface MarketplaceStock {
 
 export interface StockUpdate {
   sku: string;
+  barcode?: string;
   quantity: number;
 }
 
@@ -112,4 +113,19 @@ export interface MarketplaceCapabilities {
   supportsPriceUpdate: boolean;
   supportsProductPublish: boolean;
   supportsListingStatusUpdate: boolean;
+}
+
+export interface StockBatchResult {
+  batchRequestId: string;
+  items: {
+    requestItem?: {
+      barcode?: string;
+      quantity?: number;
+    };
+    status: string;
+    failureReasons?: string[];
+  }[];
+  itemCount?: number;
+  failedItemCount?: number;
+  batchRequestType?: string;
 }

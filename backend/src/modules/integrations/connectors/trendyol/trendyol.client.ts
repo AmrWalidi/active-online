@@ -17,6 +17,23 @@ export interface TrendyolClientConfig {
   storeFrontCode?: string;
 }
 
+export interface TrendyolStockBatchItem {
+  requestItem?: {
+    barcode?: string;
+    quantity?: number;
+  };
+  status: string;
+  failureReasons?: string[];
+}
+
+export interface TrendyolStockBatchResult {
+  batchRequestId: string;
+  items: TrendyolStockBatchItem[];
+  itemCount?: number;
+  failedItemCount?: number;
+  batchRequestType?: string;
+}
+
 export class TrendyolApiError extends Error {
   constructor(
     public readonly status: number,
@@ -121,5 +138,22 @@ export class TrendyolClient {
 
   getSellerId(): string {
     return this.config.sellerId;
+  }
+
+  async getStockBatchResult(
+    batchRequestId: string,
+  ): Promise<TrendyolStockBatchResult> {
+    const normalizedBatchRequestId = batchRequestId.trim();
+
+    if (!normalizedBatchRequestId) {
+      throw new Error("TRENDYOL_BATCH_REQUEST_ID_REQUIRED");
+    }
+
+    return this.request<TrendyolStockBatchResult>(
+      `/integration/product/sellers/${this.getSellerId()}/products/batch-requests/${encodeURIComponent(normalizedBatchRequestId)}`,
+      {
+        method: "GET",
+      },
+    );
   }
 }

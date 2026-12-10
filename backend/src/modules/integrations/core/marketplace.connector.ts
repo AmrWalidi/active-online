@@ -12,6 +12,7 @@ import {
   SyncResult,
   MarketplaceCapabilities,
   MarketplacePlatform,
+  StockBatchResult,
 } from "./marketplace.types";
 
 export interface MarketplaceConnector {
@@ -27,6 +28,7 @@ export interface MarketplaceConnector {
 
   // Active Online -> Marketplace
   updateStock(items: StockUpdate[]): Promise<SyncResult>;
+  getStockBatchResult?(batchRequestId: string): Promise<StockBatchResult>;
   updatePrices(items: PriceUpdate[]): Promise<SyncResult>;
   publishProduct(product: MarketplaceProductInput): Promise<SyncResult>;
 

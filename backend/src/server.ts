@@ -2,6 +2,7 @@ import "dotenv/config";
 import app from "./app";
 import { detectOverdueProductionStages } from "./modules/notifications/notifications.scheduler";
 import { detectDelayedOrders } from "./modules/notifications/order-delay.scheduler";
+import { startTrendyolStockBatchPolling } from "./modules/integrations/scheduler/trendyol-stock-batch.scheduler";
 
 const PORT = process.env.PORT || 5000;
 
@@ -37,4 +38,6 @@ app.listen(PORT, () => {
   setInterval(() => {
     void runOverdueDetection();
   }, 60_000);
+
+  startTrendyolStockBatchPolling();
 });

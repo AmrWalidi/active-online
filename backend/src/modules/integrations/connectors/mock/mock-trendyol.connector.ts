@@ -169,13 +169,39 @@ export class MockTrendyolConnector implements MarketplaceConnector {
   }
 
   async updateStock(items: StockUpdate[]): Promise<SyncResult> {
+    if (items.length === 0) {
+      return {
+        success: false,
+        message: "No stock items provided",
+      };
+    }
+
+    const seenSkus = new Set<string>();
+
+    // Validate all items before modifying mock stock.
     for (const item of items) {
+      if (!item.sku?.trim()) {
+        return {
+          success: false,
+          message: "Stock item SKU is required",
+        };
+      }
+
       if (!Number.isInteger(item.quantity) || item.quantity < 0) {
         return {
           success: false,
           message: `Invalid stock quantity for SKU ${item.sku}`,
         };
       }
+
+      if (seenSkus.has(item.sku)) {
+        return {
+          success: false,
+          message: `Duplicate stock SKU: ${item.sku}`,
+        };
+      }
+
+      seenSkus.add(item.sku);
 
       const stockItem = this.stock.find((entry) => entry.sku === item.sku);
 
@@ -185,8 +211,15 @@ export class MockTrendyolConnector implements MarketplaceConnector {
           message: `Mock marketplace SKU not found: ${item.sku}`,
         };
       }
+    }
 
-      stockItem.quantity = item.quantity;
+    // Apply updates after all validation succeeds.
+    for (const item of items) {
+      const stockItem = this.stock.find((entry) => entry.sku === item.sku);
+
+      if (stockItem) {
+        stockItem.quantity = item.quantity;
+      }
 
       const product = this.products.find((entry) => entry.sku === item.sku);
 
@@ -198,6 +231,7 @@ export class MockTrendyolConnector implements MarketplaceConnector {
     return {
       success: true,
       message: `${items.length} stock item(s) updated in mock Trendyol`,
+      externalId: `MOCK-STOCK-${Date.now()}`,
     };
   }
 

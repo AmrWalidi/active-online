@@ -6,8 +6,11 @@ import {
   syncTrendyolOrdersController,
   retryFailedTrendyolOrdersController,
   syncTrendyolProductsController,
+  syncTrendyolStockController,
+  checkTrendyolStockBatchController,
 } from "../integrations/controllers/trendyol-integration.controller";
 import { getIntegrationHealth } from "./integrations-health.controller";
+import { compareMarketplaceStockController } from "./controllers/integrations.controller";
 
 const router = Router();
 
@@ -44,4 +47,24 @@ router.post(
   syncTrendyolProductsController,
 );
 
+router.get(
+  "/stores/:storeId/stock-comparison",
+  authenticate,
+  requirePermission("stores.manage"),
+  compareMarketplaceStockController,
+);
+
+router.post(
+  "/stores/:storeId/stock-sync",
+  authenticate,
+  requirePermission("stores.manage"),
+  syncTrendyolStockController,
+);
+
+router.get(
+  "/sync-jobs/:jobId/stock-batch-status",
+  authenticate,
+  requirePermission("stores.manage"),
+  checkTrendyolStockBatchController,
+);
 export default router;

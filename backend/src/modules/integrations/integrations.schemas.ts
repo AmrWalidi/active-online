@@ -28,4 +28,40 @@ export const marketplaceOrderSchema = z.object({
     .max(100),
 });
 
+export const trendyolOrderSyncSchema = z
+  .object({
+    storeId: z.string().uuid(),
+
+    startDate: z.iso.datetime({ offset: true }).optional(),
+
+    endDate: z.iso.datetime({ offset: true }).optional(),
+  })
+  .superRefine((data, ctx) => {
+    // Both dates must be provided together.
+    if (Boolean(data.startDate) !== Boolean(data.endDate)) {
+      ctx.addIssue({
+        code: "custom",
+        message: "Both startDate and endDate must be provided together",
+        path: ["endDate"],
+      });
+
+      return;
+    }
+
+    // Start date must be earlier than end date.
+    if (
+      data.startDate &&
+      data.endDate &&
+      new Date(data.startDate) >= new Date(data.endDate)
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        message: "startDate must be earlier than endDate",
+        path: ["endDate"],
+      });
+    }
+  });
+
+export type TrendyolOrderSyncInput = z.infer<typeof trendyolOrderSyncSchema>;
+
 export type MarketplaceOrderInput = z.infer<typeof marketplaceOrderSchema>;

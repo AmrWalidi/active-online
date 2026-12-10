@@ -19,12 +19,13 @@ import {
 import { TrendyolClient } from "./trendyol.client";
 
 import { fetchTrendyolProducts, fetchTrendyolStock } from "./trendyol.products";
+import { fetchTrendyolOrders } from "./trendyol.orders";
 
 export class TrendyolConnector implements MarketplaceConnector {
   readonly platform: MarketplacePlatform = "TRENDYOL";
 
   readonly capabilities: MarketplaceCapabilities = {
-    supportsOrderFetch: false,
+    supportsOrderFetch: true,
     supportsProductFetch: true,
     supportsStockFetch: true,
     supportsStockUpdate: false,
@@ -57,10 +58,9 @@ export class TrendyolConnector implements MarketplaceConnector {
     }
   }
 
-  async fetchOrders(_params: OrderSyncParams): Promise<MarketplaceOrder[]> {
-    throw new Error("Trendyol order retrieval is not implemented yet");
+  async fetchOrders(params: OrderSyncParams): Promise<MarketplaceOrder[]> {
+    return fetchTrendyolOrders(this.client, params);
   }
-
   async fetchProducts(
     params: ProductSyncParams,
   ): Promise<MarketplaceProduct[]> {

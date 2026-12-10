@@ -2,10 +2,17 @@ import { createHash } from "crypto";
 import { prisma } from "../../../config/prisma";
 import { createOrderService } from "../../orders/orders.service";
 import { MarketplaceOrderInput } from "../integrations.schemas";
+import { MarketplaceOrder } from "../core/marketplace.types";
 
 type ImportOrderOptions = {
   organizationId: string;
   input: MarketplaceOrderInput;
+};
+
+type ImportFetchedOrderOptions = {
+  organizationId: string;
+  storeId: string;
+  order: MarketplaceOrder;
 };
 
 export async function importTrendyolOrder({
@@ -137,5 +144,49 @@ export async function importTrendyolOrder({
       items: orderItems,
     },
     source: "MARKETPLACE",
+  });
+}
+
+export async function importFetchedTrendyolOrder({
+  organizationId,
+  storeId,
+  order,
+}: ImportFetchedOrderOptions) {
+  // Resolve the exact Active Online marketplace account.
+  const store = await prisma.store.findFirst({
+    where: {
+      id: storeId,
+      organizationId,
+      platform: "TRENDYOL",
+      status: "ACTIVE",
+    },
+    select: {
+      id: true,
+      externalStoreId: true,
+    },
+  });
+
+  if (!store || !store.externalStoreId) {
+    throw new Error("STORE_NOT_FOUND");
+  }
+
+  // Convert the connector's normalized order into
+  // the existing webhook import input format.
+  const input: MarketplaceOrderInput = {
+    externalStoreId: store.externalStoreId,
+    externalOrderId: order.externalOrderId,
+    orderNumber: order.orderNumber,
+    customerName: order.customerName,
+    items: order.items.map((item) => ({
+      sku: item.sku,
+      quantity: item.quantity,
+      unitPrice: item.unitPrice.toString(),
+    })),
+  };
+
+  // Reuse the existing import implementation.
+  return importTrendyolOrder({
+    organizationId,
+    input,
   });
 }

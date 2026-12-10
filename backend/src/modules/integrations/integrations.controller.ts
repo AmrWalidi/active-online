@@ -6,7 +6,11 @@ import {
   NotificationStatus,
 } from "@prisma/client";
 import { prisma } from "../../config/prisma";
-import { marketplaceOrderSchema } from "./integrations.schemas";
+import {
+  marketplaceOrderSchema,
+  trendyolOrderSyncSchema,
+} from "./integrations.schemas";
+import { syncTrendyolOrders } from "./services/trendyol-order-sync.service";
 import { importTrendyolOrder } from "./services/order-import.service";
 
 async function recordSyncLog(data: {
@@ -192,6 +196,93 @@ export async function receiveTrendyolOrder(req: Request, res: Response) {
     return res.status(500).json({
       success: false,
       message: "Failed to import marketplace order",
+    });
+  }
+}
+
+export async function syncTrendyolOrdersController(
+  req: Request,
+  res: Response,
+) {
+  try {
+    // 1. Validate request.
+    const validation = trendyolOrderSyncSchema.safeParse(req.body);
+
+    if (!validation.success) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid Trendyol synchronization request",
+        errors: validation.error.flatten(),
+      });
+    }
+
+    // 2. Get organization from authenticated user.
+    const organizationId = req.user?.organizationId;
+
+    if (!organizationId) {
+      return res.status(401).json({
+        success: false,
+        message: "Authenticated organization not found",
+      });
+    }
+
+    const { storeId, startDate, endDate } = validation.data;
+
+    // 3. Verify store ownership and platform.
+    const store = await prisma.store.findFirst({
+      where: {
+        id: storeId,
+        organizationId,
+        platform: "TRENDYOL",
+        status: "ACTIVE",
+      },
+      select: {
+        id: true,
+      },
+    });
+
+    if (!store) {
+      return res.status(404).json({
+        success: false,
+        message: "Active Trendyol store not found",
+      });
+    }
+
+    // 4. Run synchronization.
+    const result = await syncTrendyolOrders({
+      organizationId,
+      storeId,
+      startDate: startDate ? new Date(startDate) : undefined,
+      endDate: endDate ? new Date(endDate) : undefined,
+    });
+
+    return res.status(result.status === "SUCCESS" ? 200 : 207).json({
+      success: result.status === "SUCCESS",
+      message:
+        result.status === "SUCCESS"
+          ? "Trendyol orders synchronized successfully"
+          : "Trendyol synchronization completed with failed orders",
+      data: result,
+    });
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : "Unknown synchronization error";
+
+    if (
+      message === "STORE_NOT_FOUND" ||
+      message.includes("No marketplace connector registered")
+    ) {
+      return res.status(404).json({
+        success: false,
+        message: "Trendyol store or connector not found",
+      });
+    }
+
+    console.error("Trendyol order synchronization error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to synchronize Trendyol orders",
     });
   }
 }

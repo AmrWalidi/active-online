@@ -1,7 +1,10 @@
 import { Router } from "express";
 import { authenticate } from "../../middleware/authenticate";
 import { requirePermission } from "../../middleware/authorize";
-import { receiveTrendyolOrder } from "./integrations.controller";
+import {
+  receiveTrendyolOrder,
+  syncTrendyolOrdersController,
+} from "./integrations.controller";
 import { getIntegrationHealth } from "./integrations-health.controller";
 
 const router = Router();
@@ -15,6 +18,14 @@ router.get(
   authenticate,
   requirePermission("stores.read"),
   getIntegrationHealth,
+);
+
+// Manually synchronize orders from a connected Trendyol seller account.
+router.post(
+  "/trendyol/sync/orders",
+  authenticate,
+  requirePermission("stores.manage"),
+  syncTrendyolOrdersController,
 );
 
 export default router;

@@ -77,6 +77,31 @@ export async function createOrderService({
       throw new Error("STORE_NOT_FOUND");
     }
 
+    // Return the existing order if this request was already processed.
+    if (input.idempotencyKey) {
+      const existingOrder = await tx.order.findFirst({
+        where: {
+          organizationId,
+          idempotencyKey: input.idempotencyKey,
+        },
+        include: {
+          items: {
+            include: {
+              variant: {
+                include: { product: true },
+              },
+            },
+          },
+          stages: true,
+          store: true,
+        },
+      });
+
+      if (existingOrder) {
+        return existingOrder;
+      }
+    }
+
     // Verify variants and warehouses belong to this organization.
     // Verify variants, products, store ownership, and warehouses.
     for (const requirement of stockRequirements.values()) {

@@ -324,6 +324,11 @@ model SyncJob {
   status    SyncJobStatus @default(PENDING)
 
   payload Json?
+  result  Json?
+
+  totalFetched   Int @default(0)
+  totalProcessed Int @default(0)
+  totalFailed    Int @default(0)
 
   attempts    Int @default(0)
   maxAttempts Int @default(5)

@@ -12,6 +12,7 @@ import {
 } from "./integrations.schemas";
 import { syncTrendyolOrders } from "./services/trendyol-order-sync.service";
 import { importTrendyolOrder } from "./services/order-import.service";
+import { retryFailedTrendyolOrders } from "./services/trendyol-order-retry.service";
 
 async function recordSyncLog(data: {
   storeId: string;
@@ -283,6 +284,76 @@ export async function syncTrendyolOrdersController(
     return res.status(500).json({
       success: false,
       message: "Failed to synchronize Trendyol orders",
+    });
+  }
+}
+
+export async function retryFailedTrendyolOrdersController(
+  req: Request,
+  res: Response,
+) {
+  try {
+    const organizationId = req.user?.organizationId;
+
+    if (!organizationId) {
+      return res.status(401).json({
+        success: false,
+        message: "Authenticated organization not found",
+      });
+    }
+
+    const jobIdParam = req.params.jobId;
+    const jobId = Array.isArray(jobIdParam) ? jobIdParam[0] : jobIdParam;
+
+    if (!jobId) {
+      return res.status(400).json({
+        success: false,
+        message: "Synchronization job ID is required",
+      });
+    }
+
+    const result = await retryFailedTrendyolOrders({
+      organizationId,
+      jobId,
+    });
+
+    return res.status(result.status === "SUCCESS" ? 200 : 207).json({
+      success: result.status === "SUCCESS",
+      message:
+        result.status === "SUCCESS"
+          ? "Failed Trendyol orders retried successfully"
+          : "Retry completed with remaining failed orders",
+      data: result,
+    });
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : "Unknown retry error";
+
+    if (message === "SYNC_JOB_NOT_FOUND") {
+      return res.status(404).json({
+        success: false,
+        message: "Synchronization job not found",
+      });
+    }
+
+    if (
+      message === "INVALID_SYNC_OPERATION" ||
+      message === "SYNC_JOB_NOT_RETRYABLE" ||
+      message === "MAX_RETRY_ATTEMPTS_REACHED" ||
+      message === "STORE_NOT_AVAILABLE" ||
+      message === "NO_FAILED_ORDERS_TO_RETRY"
+    ) {
+      return res.status(409).json({
+        success: false,
+        message,
+      });
+    }
+
+    console.error("Trendyol order retry error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to retry Trendyol orders",
     });
   }
 }

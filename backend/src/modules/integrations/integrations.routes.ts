@@ -4,6 +4,7 @@ import { requirePermission } from "../../middleware/authorize";
 import {
   receiveTrendyolOrder,
   syncTrendyolOrdersController,
+  retryFailedTrendyolOrdersController,
 } from "./integrations.controller";
 import { getIntegrationHealth } from "./integrations-health.controller";
 
@@ -26,6 +27,13 @@ router.post(
   authenticate,
   requirePermission("stores.manage"),
   syncTrendyolOrdersController,
+);
+
+router.post(
+  "/sync-jobs/:jobId/retry",
+  authenticate,
+  requirePermission("stores.manage"),
+  retryFailedTrendyolOrdersController,
 );
 
 export default router;

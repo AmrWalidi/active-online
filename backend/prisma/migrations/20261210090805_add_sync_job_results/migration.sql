@@ -1,0 +1,5 @@
+-- AlterTable
+ALTER TABLE "SyncJob" ADD COLUMN     "result" JSONB,
+ADD COLUMN     "totalFailed" INTEGER NOT NULL DEFAULT 0,
+ADD COLUMN     "totalFetched" INTEGER NOT NULL DEFAULT 0,
+ADD COLUMN     "totalProcessed" INTEGER NOT NULL DEFAULT 0;

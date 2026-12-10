@@ -1,6 +1,7 @@
 import { prisma } from "../../../config/prisma";
 
 import { createTrendyolConnector } from "../connectors/trendyol/trendyol.factory";
+import { createMockTrendyolConnector } from "../connectors/mock/mock-trendyol.factory";
 
 import { OrderSyncParams } from "../core/marketplace.types";
 
@@ -58,6 +59,10 @@ export async function syncTrendyolOrders({
       storeId,
       operation: "IMPORT_ORDERS",
       status: "PENDING",
+      payload: {
+        startDate: startDate?.toISOString() ?? null,
+        endDate: endDate?.toISOString() ?? null,
+      },
     },
   });
 
@@ -83,8 +88,16 @@ export async function syncTrendyolOrders({
     });
 
     // 4. Create the account-specific connector.
-    const connector = await createTrendyolConnector(storeId, organizationId);
+    const mockMode = process.env.MARKETPLACE_MOCK_MODE === "true";
 
+    // Never allow simulated marketplace data in production.
+    if (mockMode && process.env.NODE_ENV === "production") {
+      throw new Error("Mock marketplace mode is disabled in production");
+    }
+
+    const connector = mockMode
+      ? createMockTrendyolConnector(storeId)
+      : await createTrendyolConnector(storeId, organizationId);
     // 5. Retrieve and import orders page by page.
     let completedPagination = false;
 
@@ -147,6 +160,15 @@ export async function syncTrendyolOrders({
       data: {
         status: result.status,
         finishedAt: new Date(),
+
+        totalFetched: result.totalFetched,
+        totalProcessed: result.totalProcessed,
+        totalFailed: result.totalFailed,
+
+        result: {
+          failedOrders: result.failedOrders,
+        },
+
         lastError:
           result.totalFailed > 0
             ? `${result.totalFailed} of ${result.totalFetched} packages failed to import`
@@ -164,6 +186,16 @@ export async function syncTrendyolOrders({
       data: {
         status: "FAILED",
         finishedAt: new Date(),
+
+        totalFetched: result.totalFetched,
+        totalProcessed: result.totalProcessed,
+        totalFailed: result.totalFailed,
+
+        result: {
+          failedOrders: result.failedOrders,
+          synchronizationError: message,
+        },
+
         lastError: message.slice(0, 2000),
       },
     });

@@ -5,7 +5,8 @@ import {
   receiveTrendyolOrder,
   syncTrendyolOrdersController,
   retryFailedTrendyolOrdersController,
-} from "./integrations.controller";
+  syncTrendyolProductsController,
+} from "../integrations/controllers/trendyol-integration.controller";
 import { getIntegrationHealth } from "./integrations-health.controller";
 
 const router = Router();
@@ -34,6 +35,13 @@ router.post(
   authenticate,
   requirePermission("stores.manage"),
   retryFailedTrendyolOrdersController,
+);
+
+router.post(
+  "/trendyol/sync/products",
+  authenticate,
+  requirePermission("stores.manage"),
+  syncTrendyolProductsController,
 );
 
 export default router;

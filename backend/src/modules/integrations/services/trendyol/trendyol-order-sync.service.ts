@@ -1,11 +1,11 @@
-import { prisma } from "../../../config/prisma";
+import { prisma } from "../../../../config/prisma";
 
-import { createTrendyolConnector } from "../connectors/trendyol/trendyol.factory";
-import { createMockTrendyolConnector } from "../connectors/mock/mock-trendyol.factory";
+import { createTrendyolConnector } from "../../connectors/trendyol/trendyol.factory";
+import { createMockTrendyolConnector } from "../../connectors/mock/mock-trendyol.factory";
 
-import { OrderSyncParams } from "../core/marketplace.types";
+import { OrderSyncParams } from "../../core/marketplace.types";
 
-import { importFetchedTrendyolOrder } from "./order-import.service";
+import { importFetchedTrendyolOrder } from "../order-import.service";
 
 const PAGE_SIZE = 200;
 const MAX_PAGES = 50;

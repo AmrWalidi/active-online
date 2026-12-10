@@ -95,6 +95,21 @@ export class MockTrendyolConnector implements MarketplaceConnector {
         ],
       });
     }
+
+    // Optional failure scenario for testing unmatched marketplace products.
+    if (process.env.MARKETPLACE_MOCK_INCLUDE_INVALID_PRODUCT === "true") {
+      this.products.push({
+        externalProductId: `${prefix}-PRODUCT-INVALID-001`,
+        externalVariantId: `${prefix}-VARIANT-INVALID-001`,
+        sku: "MOCK-UNKNOWN-PRODUCT-SKU",
+        barcode: "MOCK-UNKNOWN-PRODUCT-BARCODE",
+        name: "Unknown Mock Product",
+        description: "Product used to test unmatched catalog mapping",
+        price: 150,
+        stock: 5,
+        status: "ACTIVE",
+      });
+    }
   }
 
   async testConnection(): Promise<ConnectionResult> {

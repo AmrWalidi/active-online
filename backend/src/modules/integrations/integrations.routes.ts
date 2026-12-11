@@ -41,7 +41,7 @@ router.post(
 );
 
 router.post(
-  "/sync-jobs/:jobId/retry",
+  "/trendyol/sync-jobs/:jobId/retry",
   authenticate,
   requirePermission("stores.manage"),
   retryFailedTrendyolOrdersController,
@@ -90,21 +90,21 @@ router.get(
 );
 
 router.post(
-  "/stores/:storeId/stock-sync",
+  "/trendyol/stores/:storeId/stock-sync",
   authenticate,
   requirePermission("stores.manage"),
   syncTrendyolStockController,
 );
 
 router.post(
-  "/stores/:storeId/price-sync",
+  "/trendyol/stores/:storeId/price-sync",
   authenticate,
   requirePermission("stores.manage"),
   syncTrendyolPricesController,
 );
 
 router.get(
-  "/sync-jobs/:jobId/stock-batch-status",
+  "/trendyol/sync-jobs/:jobId/stock-batch-status",
   authenticate,
   requirePermission("stores.manage"),
   checkTrendyolStockBatchController,

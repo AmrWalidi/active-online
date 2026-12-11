@@ -39,6 +39,7 @@ export class TrendyolApiError extends Error {
   constructor(
     public readonly status: number,
     message: string,
+    public readonly responseBody?: string,
   ) {
     super(message);
     this.name = "TrendyolApiError";
@@ -115,26 +116,53 @@ export class TrendyolClient {
       headers["storeFrontCode"] = this.config.storeFrontCode;
     }
 
-    const response = await fetch(url, {
-      method: options.method ?? "GET",
-      headers,
-      body:
-        options.body === undefined ? undefined : JSON.stringify(options.body),
-      signal: AbortSignal.timeout(15000),
-    });
+    let response: Response;
+
+    try {
+      response = await fetch(url, {
+        method: options.method ?? "GET",
+        headers,
+        body:
+          options.body === undefined ? undefined : JSON.stringify(options.body),
+        signal: AbortSignal.timeout(15000),
+      });
+    } catch (error) {
+      if (error instanceof Error && error.name === "TimeoutError") {
+        throw new Error("Trendyol API request timed out after 15 seconds", {
+          cause: error,
+        });
+      }
+
+      throw new Error("Failed to connect to the Trendyol API", {
+        cause: error,
+      });
+    }
 
     if (!response.ok) {
+      const responseBody = await response.text();
+
       throw new TrendyolApiError(
         response.status,
         `Trendyol API request failed with status ${response.status}`,
+        responseBody || undefined,
       );
     }
 
-    if (response.status === 204) {
+    const responseBody = await response.text();
+
+    if (!responseBody.trim()) {
       return undefined as T;
     }
 
-    return (await response.json()) as T;
+    try {
+      return JSON.parse(responseBody) as T;
+    } catch {
+      throw new TrendyolApiError(
+        response.status,
+        `Trendyol API returned invalid JSON with status ${response.status}`,
+        responseBody,
+      );
+    }
   }
 
   getSellerId(): string {

@@ -14,6 +14,7 @@ import {
   SyncResult,
   MarketplaceCapabilities,
   MarketplaceProductBatchResult,
+  StockBatchResult,
 } from "../../core/marketplace.types";
 
 export class MockTrendyolConnector implements MarketplaceConnector {
@@ -38,6 +39,12 @@ export class MockTrendyolConnector implements MarketplaceConnector {
       externalProductId: string;
       status: "ACTIVE" | "INACTIVE";
       barcodes: string[];
+    }
+  >();
+  private stockBatches = new Map<
+    string,
+    {
+      items: StockUpdate[];
     }
   >();
 
@@ -161,6 +168,10 @@ export class MockTrendyolConnector implements MarketplaceConnector {
 
     this.validatePagination(page, pageSize);
 
+    if (process.env.MARKETPLACE_MOCK_EMPTY_PRODUCTS === "true") {
+      return [];
+    }
+
     const startIndex = page * pageSize;
 
     return this.products.slice(startIndex, startIndex + pageSize);
@@ -222,6 +233,20 @@ export class MockTrendyolConnector implements MarketplaceConnector {
       }
     }
 
+    if (process.env.MARKETPLACE_MOCK_ASYNC_STOCK === "true") {
+      const batchRequestId = `MOCK-STOCK-${this.storeId.slice(0, 8)}-${crypto.randomUUID()}`;
+
+      this.stockBatches.set(batchRequestId, {
+        items: items.map((item) => ({ ...item })),
+      });
+
+      return {
+        success: true,
+        message: `${items.length} stock item(s) accepted for asynchronous processing`,
+        externalId: batchRequestId,
+      };
+    }
+
     // Apply updates after all validation succeeds.
     for (const item of items) {
       const stockItem = this.stock.find((entry) => entry.sku === item.sku);
@@ -241,6 +266,58 @@ export class MockTrendyolConnector implements MarketplaceConnector {
       success: true,
       message: `${items.length} stock item(s) updated in mock Trendyol`,
       externalId: `MOCK-STOCK-${Date.now()}`,
+    };
+  }
+
+  async getStockBatchResult(batchRequestId: string): Promise<StockBatchResult> {
+    const normalizedBatchRequestId = batchRequestId.trim();
+
+    if (!normalizedBatchRequestId) {
+      throw new Error("MOCK_STOCK_BATCH_REQUEST_ID_REQUIRED");
+    }
+
+    const batch = this.stockBatches.get(normalizedBatchRequestId);
+
+    if (!batch) {
+      throw new Error("MOCK_STOCK_BATCH_NOT_FOUND");
+    }
+
+    // Apply stock changes only when the batch is polled.
+    for (const item of batch.items) {
+      const stockItem = this.stock.find((entry) => entry.sku === item.sku);
+
+      if (!stockItem) {
+        throw new Error(`MOCK_STOCK_SKU_NOT_FOUND: ${item.sku}`);
+      }
+    }
+
+    for (const item of batch.items) {
+      const stockItem = this.stock.find((entry) => entry.sku === item.sku);
+
+      const product = this.products.find((entry) => entry.sku === item.sku);
+
+      if (stockItem) {
+        stockItem.quantity = item.quantity;
+      }
+
+      if (product) {
+        product.stock = item.quantity;
+      }
+    }
+
+    return {
+      batchRequestId: normalizedBatchRequestId,
+      items: batch.items.map((item) => ({
+        requestItem: {
+          barcode: item.barcode,
+          quantity: item.quantity,
+        },
+        status: "SUCCESS",
+        failureReasons: [],
+      })),
+      itemCount: batch.items.length,
+      failedItemCount: 0,
+      batchRequestType: "STOCK",
     };
   }
 

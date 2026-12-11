@@ -14,6 +14,7 @@ export const createProductSchema = z.object({
         barcode: z.string().trim().max(100).optional().nullable(),
         color: z.string().trim().max(50).optional().nullable(),
         size: z.string().trim().max(50).optional().nullable(),
+        basePrice: z.number().nonnegative().optional().nullable(),
       }),
     )
     .min(1)
@@ -39,6 +40,7 @@ export const updateProductSchema = z.object({
         color: z.string().trim().max(50).optional().nullable(),
 
         size: z.string().trim().max(50).optional().nullable(),
+        basePrice: z.number().nonnegative().optional().nullable(),
       }),
     )
     .max(100)

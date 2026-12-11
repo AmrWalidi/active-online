@@ -1,5 +1,9 @@
 import { apiRequest } from "./api";
-import type { Product, CreateProductInput } from "../types/product";
+import type {
+  Product,
+  CreateProductInput,
+  UpdateProductInput,
+} from "../types/product";
 
 interface ProductsResponse {
   success: boolean;
@@ -61,7 +65,7 @@ export async function bulkUnblockProducts(productIds: string[]) {
 
 export async function updateProduct(
   productId: string,
-  data: Partial<CreateProductInput>,
+  data: UpdateProductInput,
 ) {
   return apiRequest<ProductResponse>(`/products/${productId}`, {
     method: "PATCH",

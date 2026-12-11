@@ -10,7 +10,11 @@ import {
 import MainLayout from "../../components/layout/MainLayout";
 import type { AuthUser } from "../../types/auth";
 import type { PageKey } from "../../components/layout/Sidebar";
-import type { Product, CreateProductInput } from "../../types/product";
+import type {
+  Product,
+  CreateProductInput,
+  UpdateProductInput,
+} from "../../types/product";
 import type { InventoryItem, Warehouse } from "../../types/inventory";
 import { getStores } from "../../services/storeServices";
 import type { IntegrationStore } from "../../types/integration";
@@ -73,6 +77,9 @@ export default function InventoryPage({
   const [editProductName, setEditProductName] = useState("");
   const [editProductDescription, setEditProductDescription] = useState("");
   const [editProductCategory, setEditProductCategory] = useState("");
+  const [editVariants, setEditVariants] = useState<
+    NonNullable<UpdateProductInput["variants"]>
+  >([]);
 
   const [variants, setVariants] = useState<CreateProductInput["variants"]>([
     {
@@ -80,6 +87,7 @@ export default function InventoryPage({
       barcode: "",
       color: "",
       size: "",
+      basePrice: null,
     },
   ]);
 
@@ -145,6 +153,7 @@ export default function InventoryPage({
         barcode: "",
         color: "",
         size: "",
+        basePrice: null,
       },
     ]);
   }
@@ -156,9 +165,21 @@ export default function InventoryPage({
   function updateVariant(
     index: number,
     field: keyof CreateProductInput["variants"][number],
-    value: string,
+    value: string | number | null,
   ) {
     setVariants((current) =>
+      current.map((variant, i) =>
+        i === index ? { ...variant, [field]: value } : variant,
+      ),
+    );
+  }
+
+  function updateEditVariant(
+    index: number,
+    field: keyof CreateProductInput["variants"][number],
+    value: string | number | null,
+  ) {
+    setEditVariants((current) =>
       current.map((variant, i) =>
         i === index ? { ...variant, [field]: value } : variant,
       ),
@@ -187,6 +208,7 @@ export default function InventoryPage({
           barcode: variant.barcode?.trim() || null,
           color: variant.color?.trim() || null,
           size: variant.size?.trim() || null,
+          basePrice: variant.basePrice ?? null,
         })),
       });
 
@@ -358,6 +380,14 @@ export default function InventoryPage({
         name: editProductName.trim(),
         description: editProductDescription.trim() || null,
         category: editProductCategory.trim() || null,
+        variants: editVariants.map((variant) => ({
+          id: variant.id,
+          sku: variant.sku.trim(),
+          barcode: variant.barcode?.trim() || null,
+          color: variant.color?.trim() || null,
+          size: variant.size?.trim() || null,
+          basePrice: variant.basePrice ?? null,
+        })),
       });
 
       cancelEditingProduct();
@@ -469,6 +499,17 @@ export default function InventoryPage({
     setEditProductName(product.name);
     setEditProductDescription(product.description ?? "");
     setEditProductCategory(product.category ?? "");
+
+    setEditVariants(
+      product.variants.map((variant) => ({
+        id: variant.id,
+        sku: variant.sku,
+        barcode: variant.barcode ?? "",
+        color: variant.color ?? "",
+        size: variant.size ?? "",
+        basePrice: variant.basePrice == null ? null : Number(variant.basePrice),
+      })),
+    );
   }
 
   function cancelEditingProduct() {
@@ -723,6 +764,25 @@ export default function InventoryPage({
                             placeholder="e.g. M"
                           />
                         </div>
+                        <div className="product-form-group">
+                          <label>Base Price</label>
+                          <input
+                            type="number"
+                            min="0"
+                            step="0.01"
+                            placeholder="Base Price"
+                            value={variant.basePrice ?? ""}
+                            onChange={(e) =>
+                              updateVariant(
+                                index,
+                                "basePrice",
+                                e.target.value === ""
+                                  ? null
+                                  : Number(e.target.value),
+                              )
+                            }
+                          />
+                        </div>
                       </div>
                     </div>
                   ))}
@@ -919,6 +979,127 @@ export default function InventoryPage({
                         placeholder="Product category"
                       />
 
+                      <div className="product-edit-variants">
+                        <h4>Edit Product Variants</h4>
+
+                        {editVariants.map((variant, index) => (
+                          <div className="product-variant-card" key={index}>
+                            <div className="product-variant-card-header">
+                              <strong>Variant {index + 1}</strong>
+
+                              {editVariants.length > 1 && (
+                                <button
+                                  type="button"
+                                  className="product-variant-remove"
+                                  onClick={() =>
+                                    setEditVariants((current) =>
+                                      current.filter((_, i) => i !== index),
+                                    )
+                                  }
+                                >
+                                  Remove
+                                </button>
+                              )}
+                            </div>
+
+                            <div className="product-form-grid">
+                              <div className="product-form-group">
+                                <label>SKU</label>
+                                <input
+                                  value={variant.sku}
+                                  onChange={(e) =>
+                                    updateEditVariant(
+                                      index,
+                                      "sku",
+                                      e.target.value,
+                                    )
+                                  }
+                                />
+                              </div>
+
+                              <div className="product-form-group">
+                                <label>Barcode</label>
+                                <input
+                                  value={variant.barcode ?? ""}
+                                  onChange={(e) =>
+                                    updateEditVariant(
+                                      index,
+                                      "barcode",
+                                      e.target.value,
+                                    )
+                                  }
+                                />
+                              </div>
+
+                              <div className="product-form-group">
+                                <label>Color</label>
+                                <input
+                                  value={variant.color ?? ""}
+                                  onChange={(e) =>
+                                    updateEditVariant(
+                                      index,
+                                      "color",
+                                      e.target.value,
+                                    )
+                                  }
+                                />
+                              </div>
+
+                              <div className="product-form-group">
+                                <label>Size</label>
+                                <input
+                                  value={variant.size ?? ""}
+                                  onChange={(e) =>
+                                    updateEditVariant(
+                                      index,
+                                      "size",
+                                      e.target.value,
+                                    )
+                                  }
+                                />
+                              </div>
+
+                              <div className="product-form-group">
+                                <label>Base Price</label>
+                                <input
+                                  type="number"
+                                  min="0"
+                                  step="0.01"
+                                  value={variant.basePrice ?? ""}
+                                  onChange={(e) =>
+                                    updateEditVariant(
+                                      index,
+                                      "basePrice",
+                                      e.target.value === ""
+                                        ? null
+                                        : Number(e.target.value),
+                                    )
+                                  }
+                                />
+                              </div>
+                            </div>
+                          </div>
+                        ))}
+                        <button
+                          type="button"
+                          className="product-add-variant"
+                          onClick={() =>
+                            setEditVariants((current) => [
+                              ...current,
+                              {
+                                sku: "",
+                                barcode: "",
+                                color: "",
+                                size: "",
+                                basePrice: null,
+                              },
+                            ])
+                          }
+                        >
+                          + Add Another Variant
+                        </button>
+                      </div>
+
                       <div className="product-form-actions">
                         <button
                           type="button"
@@ -994,13 +1175,26 @@ export default function InventoryPage({
                   </div>
 
                   {product.variants.map((variant) => (
-                    <div className="integration-store-info" key={variant.id}>
-                      <span>{variant.sku}</span>
-                      <strong>
-                        {[variant.color, variant.size]
-                          .filter(Boolean)
-                          .join(" / ") || "Standard"}
-                      </strong>
+                    <div key={variant.id}>
+                      <div className="integration-store-info">
+                        <span>{variant.sku}</span>
+                        <strong>
+                          {[variant.color, variant.size]
+                            .filter(Boolean)
+                            .join(" / ") || "Standard"}
+                        </strong>
+                      </div>
+
+                      <div className="integration-store-info">
+                        <span>Base Price</span>
+                        <strong>
+                          {variant.basePrice != null &&
+                          typeof Number(variant.basePrice) === "number" &&
+                          Number.isFinite(Number(variant.basePrice))
+                            ? Number(variant.basePrice).toFixed(2)
+                            : "Not set"}
+                        </strong>
+                      </div>
                     </div>
                   ))}
                 </div>

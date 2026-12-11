@@ -6,6 +6,8 @@ export interface ProductVariant {
   barcode: string | null;
   color: string | null;
   size: string | null;
+  basePrice: number | null;
+  isActive: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -34,5 +36,20 @@ export type CreateProductInput = {
     barcode?: string | null;
     color?: string | null;
     size?: string | null;
+    basePrice?: number | null;
+  }[];
+};
+
+export type UpdateProductInput = {
+  name?: string;
+  description?: string | null;
+  category?: string | null;
+  variants?: {
+    id?: string;
+    sku: string;
+    barcode?: string | null;
+    color?: string | null;
+    size?: string | null;
+    basePrice?: number | null;
   }[];
 };

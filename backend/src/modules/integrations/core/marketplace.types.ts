@@ -96,6 +96,7 @@ export interface StockUpdate {
 
 export interface PriceUpdate {
   sku: string;
+  barcode?: string;
   price: number;
 }
 

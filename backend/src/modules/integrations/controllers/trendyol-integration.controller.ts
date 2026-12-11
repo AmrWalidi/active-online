@@ -12,6 +12,7 @@ import { retryFailedTrendyolOrders } from "./../services/trendyol/trendyol-order
 import { syncTrendyolProducts } from "./../services/trendyol/trendyol-product-sync.service";
 import { syncTrendyolStock } from "../services/trendyol/trendyol-stock-sync.service";
 import { checkTrendyolStockBatch } from "../services/trendyol/trendyol-stock-batch-status.service";
+import { syncTrendyolPrices } from "../services/trendyol/trendyol-price-sync.service";
 
 export async function receiveTrendyolOrder(req: Request, res: Response) {
   let storeId: string | undefined;
@@ -508,6 +509,57 @@ export async function checkTrendyolStockBatchController(
     return res.status(500).json({
       success: false,
       message: "Unable to retrieve Trendyol stock batch status",
+    });
+  }
+}
+
+export async function syncTrendyolPricesController(
+  req: Request,
+  res: Response,
+) {
+  try {
+    if (!req.user) {
+      return res.status(401).json({
+        success: false,
+        message: "Unauthorized",
+      });
+    }
+
+    const storeId = req.params.storeId;
+
+    if (typeof storeId !== "string" || !storeId.trim()) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid store ID",
+      });
+    }
+
+    const result = await syncTrendyolPrices({
+      organizationId: req.user.organizationId,
+      storeId,
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: "Trendyol price synchronization submitted",
+      data: result,
+    });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Unknown error";
+
+    if (message === "STORE_NOT_AVAILABLE") {
+      return res.status(404).json({
+        success: false,
+        message: "Active Trendyol store not found",
+      });
+    }
+
+    console.error("Trendyol price synchronization failed:", message);
+
+    return res.status(500).json({
+      success: false,
+      message: "Trendyol price synchronization failed",
+      error: message,
     });
   }
 }

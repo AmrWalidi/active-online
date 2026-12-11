@@ -236,24 +236,61 @@ export class MockTrendyolConnector implements MarketplaceConnector {
   }
 
   async updatePrices(items: PriceUpdate[]): Promise<SyncResult> {
+    if (items.length === 0) {
+      return {
+        success: false,
+        message: "No price updates provided",
+      };
+    }
+
+    const seenSkus = new Set<string>();
+
+    // Validate the complete batch before modifying any products.
     for (const item of items) {
-      if (!Number.isFinite(item.price) || item.price <= 0) {
+      const sku = item.sku?.trim();
+
+      if (!sku) {
         return {
           success: false,
-          message: `Invalid price for SKU ${item.sku}`,
+          message: "SKU is required for every price update",
         };
       }
 
-      const product = this.products.find((entry) => entry.sku === item.sku);
+      if (!Number.isFinite(item.price) || item.price <= 0) {
+        return {
+          success: false,
+          message: `Invalid price for SKU ${sku}`,
+        };
+      }
+
+      if (seenSkus.has(sku)) {
+        return {
+          success: false,
+          message: `Duplicate SKU in price update batch: ${sku}`,
+        };
+      }
+
+      seenSkus.add(sku);
+
+      const product = this.products.find((entry) => entry.sku === sku);
 
       if (!product) {
         return {
           success: false,
-          message: `Mock marketplace SKU not found: ${item.sku}`,
+          message: `Mock marketplace SKU not found: ${sku}`,
         };
       }
+    }
 
-      product.price = item.price;
+    // Apply updates only after every item has passed validation.
+    for (const item of items) {
+      const product = this.products.find(
+        (entry) => entry.sku === item.sku.trim(),
+      );
+
+      if (product) {
+        product.price = item.price;
+      }
     }
 
     return {

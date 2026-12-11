@@ -1,6 +1,8 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "../../../config/prisma";
+
 import { checkTrendyolStockBatch } from "../services/trendyol/trendyol-stock-batch-status.service";
+import { checkTrendyolPriceBatch } from "../services/trendyol/trendyol-price-batch-status.service";
 
 const POLLING_INTERVAL_MS = 15_000;
 const MAX_JOBS_PER_CYCLE = 10;
@@ -8,7 +10,7 @@ const MAX_JOBS_PER_CYCLE = 10;
 let pollingTimer: ReturnType<typeof setInterval> | null = null;
 let isPolling = false;
 
-async function pollTrendyolStockBatches() {
+async function pollTrendyolBatches() {
   // Prevent overlapping polling cycles.
   if (isPolling) {
     return;
@@ -19,7 +21,9 @@ async function pollTrendyolStockBatches() {
   try {
     const eligibleJobs = await prisma.syncJob.findMany({
       where: {
-        operation: "SYNC_STOCK",
+        operation: {
+          in: ["SYNC_STOCK", "SYNC_PRICES"],
+        },
         status: "RUNNING",
         store: {
           platform: "TRENDYOL",
@@ -31,6 +35,7 @@ async function pollTrendyolStockBatches() {
       select: {
         id: true,
         organizationId: true,
+        operation: true,
         result: true,
       },
       orderBy: {
@@ -64,27 +69,33 @@ async function pollTrendyolStockBatches() {
       processedCount++;
 
       try {
-        const status = await checkTrendyolStockBatch({
-          organizationId: job.organizationId,
-          jobId: job.id,
-        });
+        const status =
+          job.operation === "SYNC_STOCK"
+            ? await checkTrendyolStockBatch({
+                organizationId: job.organizationId,
+                jobId: job.id,
+              })
+            : await checkTrendyolPriceBatch({
+                organizationId: job.organizationId,
+                jobId: job.id,
+              });
 
         if (status.status === "SUCCESS" || status.status === "FAILED") {
           console.log(
-            `Trendyol stock batch ${job.id} completed with status ${status.status}.`,
+            `Trendyol ${job.operation} batch ${job.id} completed with status ${status.status}.`,
           );
         }
       } catch (error) {
         // The job remains eligible for a later retry.
         console.error(
-          `Trendyol stock batch polling failed for job ${job.id}:`,
+          `Trendyol ${job.operation} batch polling failed for job ${job.id}:`,
           error instanceof Error ? error.message : "Unknown error",
         );
       }
     }
   } catch (error) {
     console.error(
-      "Trendyol stock batch polling cycle failed:",
+      "Trendyol batch polling cycle failed:",
       error instanceof Error ? error.message : "Unknown error",
     );
   } finally {
@@ -97,13 +108,13 @@ export function startTrendyolStockBatchPolling() {
     return;
   }
 
-  console.log("Trendyol stock batch polling started.");
+  console.log("Trendyol stock and price batch polling started.");
 
   // Run once when the server starts.
-  void pollTrendyolStockBatches();
+  void pollTrendyolBatches();
 
   // Then check every 15 seconds.
   pollingTimer = setInterval(() => {
-    void pollTrendyolStockBatches();
+    void pollTrendyolBatches();
   }, POLLING_INTERVAL_MS);
 }

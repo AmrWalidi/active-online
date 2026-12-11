@@ -30,7 +30,7 @@ export class TrendyolConnector implements MarketplaceConnector {
     supportsProductFetch: true,
     supportsStockFetch: true,
     supportsStockUpdate: true,
-    supportsPriceUpdate: false,
+    supportsPriceUpdate: true,
     supportsProductPublish: false,
     supportsListingStatusUpdate: false,
   };
@@ -129,8 +129,61 @@ export class TrendyolConnector implements MarketplaceConnector {
     };
   }
 
-  async updatePrices(_items: PriceUpdate[]): Promise<SyncResult> {
-    throw new Error("Trendyol price updates are not implemented yet");
+  async updatePrices(items: PriceUpdate[]): Promise<SyncResult> {
+    if (items.length === 0) {
+      throw new Error("PRICE_UPDATE_ITEMS_REQUIRED");
+    }
+
+    if (items.length > 1000) {
+      throw new Error("TRENDYOL_MAXIMUM_BATCH_SIZE_EXCEEDED");
+    }
+
+    const barcodes = new Set<string>();
+
+    const validatedItems = items.map((item) => {
+      const barcode = item.barcode?.trim();
+
+      if (!barcode) {
+        throw new Error("TRENDYOL_BARCODE_REQUIRED");
+      }
+
+      if (!Number.isFinite(item.price) || item.price <= 0) {
+        throw new Error("INVALID_PRODUCT_PRICE");
+      }
+
+      if (barcodes.has(barcode)) {
+        throw new Error("DUPLICATE_TRENDYOL_BARCODE");
+      }
+
+      barcodes.add(barcode);
+
+      return {
+        barcode,
+        salePrice: item.price,
+      };
+    });
+
+    const response = await this.client.request<{
+      batchRequestId: string;
+    }>(
+      `/integration/inventory/sellers/${this.client.getSellerId()}/products/price-and-inventory`,
+      {
+        method: "POST",
+        body: {
+          items: validatedItems,
+        },
+      },
+    );
+
+    if (!response?.batchRequestId) {
+      throw new Error("TRENDYOL_BATCH_REQUEST_ID_MISSING");
+    }
+
+    return {
+      success: true,
+      message: "Trendyol price update batch accepted",
+      externalId: response.batchRequestId,
+    };
   }
 
   async publishProduct(_product: MarketplaceProductInput): Promise<SyncResult> {

@@ -7,6 +7,7 @@ import {
 import { prisma } from "../../../config/prisma";
 
 import { compareMarketplaceStock } from "../services/marketplace-stock-comparison.service";
+import { compareMarketplacePrices } from "../services/marketplace-price-comparison.service";
 
 export async function recordSyncLog(data: {
   storeId: string;
@@ -110,6 +111,57 @@ export async function compareMarketplaceStockController(
     return res.status(500).json({
       success: false,
       message: "Failed to compare marketplace stock",
+    });
+  }
+}
+
+export async function compareMarketplacePricesController(
+  req: Request,
+  res: Response,
+) {
+  try {
+    if (!req.user) {
+      return res.status(401).json({
+        success: false,
+        message: "Unauthorized",
+      });
+    }
+
+    const storeId = req.params.storeId;
+
+    if (typeof storeId !== "string" || !storeId.trim()) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid store ID",
+      });
+    }
+
+    const result = await compareMarketplacePrices({
+      organizationId: req.user.organizationId,
+      storeId,
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: "Marketplace price comparison completed",
+      data: result,
+    });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Unknown error";
+
+    if (message === "STORE_NOT_FOUND_OR_INACTIVE") {
+      return res.status(404).json({
+        success: false,
+        message: "Active store not found",
+      });
+    }
+
+    console.error("Marketplace price comparison failed:", message);
+
+    return res.status(500).json({
+      success: false,
+      message: "Marketplace price comparison failed",
+      error: message,
     });
   }
 }

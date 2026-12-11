@@ -63,6 +63,7 @@ export async function createProduct(
             barcode: variant.barcode,
             color: variant.color,
             size: variant.size,
+            basePrice: variant.basePrice,
           })),
         },
       },
@@ -146,13 +147,17 @@ export async function getProducts(
         ...(variantFilters.length > 0 && {
           variants: {
             some: {
-              AND: variantFilters,
+              AND: [{ isActive: true }, ...variantFilters],
             },
           },
         }),
       },
       include: {
-        variants: true,
+        variants: {
+          where: {
+            isActive: true,
+          },
+        },
       },
       orderBy: {
         createdAt: "desc",
@@ -311,6 +316,26 @@ export async function updateProduct(
       });
 
       if (variants) {
+        const retainedVariantIds = variants
+          .map((variant) => variant.id)
+          .filter((id): id is string => Boolean(id));
+
+        // Soft-delete existing variants omitted from the update.
+        await tx.productVariant.updateMany({
+          where: {
+            productId,
+            organizationId: req.user!.organizationId,
+            isActive: true,
+            ...(retainedVariantIds.length > 0 && {
+              id: {
+                notIn: retainedVariantIds,
+              },
+            }),
+          },
+          data: {
+            isActive: false,
+          },
+        });
         for (const variant of variants) {
           if (variant.id) {
             // Update an existing variant.
@@ -323,6 +348,9 @@ export async function updateProduct(
                 barcode: variant.barcode,
                 color: variant.color,
                 size: variant.size,
+                ...(variant.basePrice !== undefined && {
+                  basePrice: variant.basePrice,
+                }),
               },
             });
           } else {
@@ -335,6 +363,9 @@ export async function updateProduct(
                 barcode: variant.barcode,
                 color: variant.color,
                 size: variant.size,
+                ...(variant.basePrice !== undefined && {
+                  basePrice: variant.basePrice,
+                }),
               },
             });
           }

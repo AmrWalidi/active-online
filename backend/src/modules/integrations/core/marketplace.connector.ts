@@ -31,7 +31,6 @@ export interface MarketplaceConnector {
   getStockBatchResult?(batchRequestId: string): Promise<StockBatchResult>;
   updatePrices(items: PriceUpdate[]): Promise<SyncResult>;
   publishProduct(product: MarketplaceProductInput): Promise<SyncResult>;
-
   updateListingStatus(
     externalProductId: string,
     status: "ACTIVE" | "INACTIVE",

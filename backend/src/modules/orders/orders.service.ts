@@ -143,6 +143,10 @@ export async function createOrderService({
         throw new Error("PRODUCT_INACTIVE");
       }
 
+      if (!variant.isActive) {
+        throw new Error("VARIANT_INACTIVE");
+      }
+
       if (variant.product.isBlocked) {
         throw new Error("PRODUCT_BLOCKED");
       }

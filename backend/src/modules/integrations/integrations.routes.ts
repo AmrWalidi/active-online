@@ -8,9 +8,13 @@ import {
   syncTrendyolProductsController,
   syncTrendyolStockController,
   checkTrendyolStockBatchController,
+  syncTrendyolPricesController,
 } from "../integrations/controllers/trendyol-integration.controller";
-import { getIntegrationHealth } from "./integrations-health.controller";
-import { compareMarketplaceStockController } from "./controllers/integrations.controller";
+import { getIntegrationHealth } from "./controllers/integrations-health.controller";
+import {
+  compareMarketplaceStockController,
+  compareMarketplacePricesController,
+} from "./controllers/integrations.controller";
 
 const router = Router();
 
@@ -54,11 +58,25 @@ router.get(
   compareMarketplaceStockController,
 );
 
+router.get(
+  "/stores/:storeId/price-comparison",
+  authenticate,
+  requirePermission("stores.manage"),
+  compareMarketplacePricesController,
+);
+
 router.post(
   "/stores/:storeId/stock-sync",
   authenticate,
   requirePermission("stores.manage"),
   syncTrendyolStockController,
+);
+
+router.post(
+  "/stores/:storeId/price-sync",
+  authenticate,
+  requirePermission("stores.manage"),
+  syncTrendyolPricesController,
 );
 
 router.get(
@@ -67,4 +85,5 @@ router.get(
   requirePermission("stores.manage"),
   checkTrendyolStockBatchController,
 );
+
 export default router;

@@ -2,6 +2,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "../../../../config/prisma";
 
 import { createTrendyolConnector } from "../../connectors/trendyol/trendyol.factory";
+import { createMockTrendyolConnector } from "../../connectors/mock/mock-trendyol.factory";
 
 interface CheckTrendyolStockBatchParams {
   organizationId: string;
@@ -66,7 +67,15 @@ export async function checkTrendyolStockBatch({
   }
 
   // 3. Retrieve the batch status from Trendyol.
-  const connector = await createTrendyolConnector(job.storeId, organizationId);
+  const mockMode = process.env.MARKETPLACE_MOCK_MODE === "true";
+
+  if (mockMode && process.env.NODE_ENV === "production") {
+    throw new Error("Mock marketplace mode is disabled in production");
+  }
+
+  const connector = mockMode
+    ? createMockTrendyolConnector(job.storeId)
+    : await createTrendyolConnector(job.storeId, organizationId);
 
   if (!connector.getStockBatchResult) {
     throw new Error("STOCK_BATCH_STATUS_NOT_SUPPORTED");

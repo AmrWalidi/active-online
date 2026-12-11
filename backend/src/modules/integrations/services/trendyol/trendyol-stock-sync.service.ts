@@ -189,7 +189,8 @@ export async function syncTrendyolStock({
       throw new Error("TRENDYOL_BATCH_REQUEST_ID_MISSING");
     }
 
-    const isCompleted = mockMode;
+    const isCompleted =
+      mockMode && process.env.MARKETPLACE_MOCK_ASYNC_STOCK !== "true";
 
     totalProcessed = isCompleted ? updates.length : 0;
 

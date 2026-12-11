@@ -310,6 +310,7 @@ model MarketplaceListingVariant {
   externalVariantId String?
   externalSku       String?
   externalBarcode   String?
+  metadata Json?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

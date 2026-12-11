@@ -9,6 +9,9 @@ import {
   syncTrendyolStockController,
   checkTrendyolStockBatchController,
   syncTrendyolPricesController,
+  publishTrendyolProductController,
+  updateTrendyolListingStatusController,
+  checkTrendyolListingStatusBatchController,
 } from "../integrations/controllers/trendyol-integration.controller";
 import { getIntegrationHealth } from "./controllers/integrations-health.controller";
 import {
@@ -49,6 +52,27 @@ router.post(
   authenticate,
   requirePermission("stores.manage"),
   syncTrendyolProductsController,
+);
+
+router.post(
+  "/trendyol/products/publish",
+  authenticate,
+  requirePermission("stores.manage"),
+  publishTrendyolProductController,
+);
+
+router.patch(
+  "/trendyol/stores/:storeId/listings/:listingId/status",
+  authenticate,
+  requirePermission("stores.manage"),
+  updateTrendyolListingStatusController,
+);
+
+router.get(
+  "/trendyol/stores/:storeId/listings/:listingId/status-batch",
+  authenticate,
+  requirePermission("stores.manage"),
+  checkTrendyolListingStatusBatchController,
 );
 
 router.get(

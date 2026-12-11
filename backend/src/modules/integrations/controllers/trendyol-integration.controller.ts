@@ -1,10 +1,11 @@
 import { Request, Response } from "express";
 import { Prisma, IntegrationSyncStatus } from "@prisma/client";
 import { prisma } from "../../../config/prisma";
+import { marketplaceOrderSchema } from "../schemas/integrations.schemas";
 import {
-  marketplaceOrderSchema,
   trendyolOrderSyncSchema,
-} from "./../integrations.schemas";
+  trendyolProductPublishSchema,
+} from "../schemas/trendyol-integrations.schemas";
 import { recordSyncLog } from "./integrations.controller";
 import { syncTrendyolOrders } from "./../services/trendyol/trendyol-order-sync.service";
 import { importTrendyolOrder } from "./../services/order-import.service";
@@ -13,6 +14,9 @@ import { syncTrendyolProducts } from "./../services/trendyol/trendyol-product-sy
 import { syncTrendyolStock } from "../services/trendyol/trendyol-stock-sync.service";
 import { checkTrendyolStockBatch } from "../services/trendyol/trendyol-stock-batch-status.service";
 import { syncTrendyolPrices } from "../services/trendyol/trendyol-price-sync.service";
+import { publishTrendyolProduct } from "../services/trendyol/trendyol-product-publish.service";
+import { updateTrendyolListingStatus } from "../services/trendyol/trendyol-listing-status.service";
+import { checkTrendyolListingStatusBatch } from "../services/trendyol/trendyol-listing-status-batch.service";
 
 export async function receiveTrendyolOrder(req: Request, res: Response) {
   let storeId: string | undefined;
@@ -560,6 +564,216 @@ export async function syncTrendyolPricesController(
       success: false,
       message: "Trendyol price synchronization failed",
       error: message,
+    });
+  }
+}
+
+export async function publishTrendyolProductController(
+  req: Request,
+  res: Response,
+) {
+  try {
+    const organizationId = req.user?.organizationId;
+
+    if (!organizationId) {
+      return res.status(401).json({
+        success: false,
+        message: "Authenticated organization not found",
+      });
+    }
+
+    const validation = trendyolProductPublishSchema.safeParse(req.body);
+
+    if (!validation.success) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid Trendyol product publishing request",
+        errors: validation.error.flatten(),
+      });
+    }
+
+    const result = await publishTrendyolProduct({
+      organizationId,
+      input: validation.data,
+    });
+
+    return res.status(202).json({
+      success: true,
+      message: "Trendyol product publishing submitted",
+      data: result,
+    });
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : "Unknown publishing error";
+
+    if (
+      message === "STORE_NOT_AVAILABLE" ||
+      message === "PRODUCT_NOT_AVAILABLE" ||
+      message === "PRODUCT_VARIANT_NOT_FOUND"
+    ) {
+      return res.status(404).json({
+        success: false,
+        message,
+      });
+    }
+
+    if (
+      message.startsWith("TRENDYOL_") ||
+      message.startsWith("PRODUCT_") ||
+      message.startsWith("DUPLICATE_")
+    ) {
+      return res.status(409).json({
+        success: false,
+        message,
+      });
+    }
+
+    console.error("Trendyol product publishing error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to publish Trendyol product",
+    });
+  }
+}
+
+export async function updateTrendyolListingStatusController(
+  req: Request,
+  res: Response,
+) {
+  try {
+    const organizationId = req.user?.organizationId;
+
+    if (!organizationId) {
+      return res.status(401).json({
+        success: false,
+        message: "Authenticated organization not found",
+      });
+    }
+
+    const { storeId, listingId } = req.params;
+    const { status } = req.body ?? {};
+
+    if (
+      typeof storeId !== "string" ||
+      !storeId.trim() ||
+      typeof listingId !== "string" ||
+      !listingId.trim()
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Valid store and listing IDs are required",
+      });
+    }
+
+    if (status !== "ACTIVE" && status !== "INACTIVE") {
+      return res.status(400).json({
+        success: false,
+        message: "Status must be ACTIVE or INACTIVE",
+      });
+    }
+
+    const result = await updateTrendyolListingStatus({
+      organizationId,
+      storeId,
+      listingId,
+      status,
+    });
+
+    return res.status(202).json({
+      success: true,
+      message: "Trendyol listing status update submitted",
+      data: result,
+    });
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : "Unknown listing status error";
+
+    if (message === "MARKETPLACE_LISTING_NOT_FOUND") {
+      return res.status(404).json({
+        success: false,
+        message,
+      });
+    }
+
+    if (message.startsWith("TRENDYOL_") || message.startsWith("DUPLICATE_")) {
+      return res.status(409).json({
+        success: false,
+        message,
+      });
+    }
+
+    console.error("Trendyol listing status update error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to update Trendyol listing status",
+    });
+  }
+}
+
+export async function checkTrendyolListingStatusBatchController(
+  req: Request,
+  res: Response,
+) {
+  try {
+    const organizationId = req.user?.organizationId;
+
+    if (!organizationId) {
+      return res.status(401).json({
+        success: false,
+        message: "Authenticated organization not found",
+      });
+    }
+
+    const { storeId, listingId } = req.params;
+
+    if (
+      typeof storeId !== "string" ||
+      !storeId.trim() ||
+      typeof listingId !== "string" ||
+      !listingId.trim()
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Valid store and listing IDs are required",
+      });
+    }
+
+    const result = await checkTrendyolListingStatusBatch({
+      organizationId,
+      storeId,
+      listingId,
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: "Trendyol listing status batch retrieved",
+      data: result,
+    });
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : "Unknown batch status error";
+
+    if (message === "MARKETPLACE_LISTING_NOT_FOUND") {
+      return res.status(404).json({
+        success: false,
+        message,
+      });
+    }
+
+    if (message.startsWith("TRENDYOL_") || message.startsWith("DUPLICATE_")) {
+      return res.status(409).json({
+        success: false,
+        message,
+      });
+    }
+
+    console.error("Trendyol listing status batch check error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to retrieve Trendyol listing status batch",
     });
   }
 }

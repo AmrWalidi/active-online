@@ -13,6 +13,7 @@ import {
   PriceUpdate,
   SyncResult,
   MarketplaceCapabilities,
+  MarketplaceProductBatchResult,
 } from "../../core/marketplace.types";
 
 export class MockTrendyolConnector implements MarketplaceConnector {
@@ -31,6 +32,14 @@ export class MockTrendyolConnector implements MarketplaceConnector {
   private products: MarketplaceProduct[];
   private stock: MarketplaceStock[];
   private orders: MarketplaceOrder[];
+  private listingStatusBatches = new Map<
+    string,
+    {
+      externalProductId: string;
+      status: "ACTIVE" | "INACTIVE";
+      barcodes: string[];
+    }
+  >();
 
   constructor(private readonly storeId: string) {
     const prefix = `MOCK-${storeId.slice(0, 8)}`;
@@ -300,77 +309,215 @@ export class MockTrendyolConnector implements MarketplaceConnector {
   }
 
   async publishProduct(product: MarketplaceProductInput): Promise<SyncResult> {
-    if (this.products.some((entry) => entry.sku === product.sku)) {
+    if (!product.name.trim() || product.variants.length === 0) {
       return {
         success: false,
-        message: `SKU already exists in mock Trendyol: ${product.sku}`,
+        message: "Product name and at least one variant are required",
       };
     }
 
-    if (
-      !Number.isFinite(product.price) ||
-      product.price <= 0 ||
-      !Number.isInteger(product.stock) ||
-      product.stock < 0
-    ) {
+    const skus = product.variants.map((variant) => variant.sku);
+
+    if (new Set(skus).size !== skus.length) {
       return {
         success: false,
-        message: "Invalid product price or stock quantity",
+        message: "Duplicate SKU found in publishing request",
+      };
+    }
+
+    const existingSku = skus.find((sku) =>
+      this.products.some((entry) => entry.sku === sku),
+    );
+
+    if (existingSku) {
+      return {
+        success: false,
+        message: `SKU already exists in mock Trendyol: ${existingSku}`,
+      };
+    }
+
+    const invalidVariant = product.variants.find(
+      (variant) =>
+        !variant.sku.trim() ||
+        !Number.isFinite(variant.price) ||
+        variant.price <= 0 ||
+        !Number.isInteger(variant.stock) ||
+        variant.stock < 0,
+    );
+
+    if (invalidVariant) {
+      return {
+        success: false,
+        message: "Invalid variant SKU, price, or stock quantity",
       };
     }
 
     const externalProductId = `MOCK-${this.storeId.slice(0, 8)}-PRODUCT-${this.products.length + 1}`;
 
-    const externalVariantId = `${externalProductId}-VARIANT`;
+    for (const [index, variant] of product.variants.entries()) {
+      const externalVariantId = `${externalProductId}-VARIANT-${index + 1}`;
 
-    this.products.push({
-      externalProductId,
-      externalVariantId,
-      sku: product.sku,
-      barcode: product.barcode,
-      name: product.name,
-      description: product.description,
-      price: product.price,
-      stock: product.stock,
-      status: "ACTIVE",
-    });
+      this.products.push({
+        externalProductId,
+        externalVariantId,
+        sku: variant.sku,
+        barcode: variant.barcode,
+        name: product.name,
+        description: product.description,
+        price: variant.price,
+        stock: variant.stock,
+        status: "PENDING",
+      });
 
-    this.stock.push({
-      externalProductId,
-      externalVariantId,
-      sku: product.sku,
-      barcode: product.barcode,
-      quantity: product.stock,
-    });
+      this.stock.push({
+        externalProductId,
+        externalVariantId,
+        sku: variant.sku,
+        barcode: variant.barcode,
+        quantity: variant.stock,
+      });
+    }
 
     return {
       success: true,
-      message: "Product published to mock Trendyol",
+      message: "Product submitted to mock Trendyol",
       externalId: externalProductId,
+    };
+  }
+
+  async getProductBatchResult(
+    batchRequestId: string,
+  ): Promise<MarketplaceProductBatchResult> {
+    const normalizedBatchRequestId = batchRequestId.trim();
+
+    if (!normalizedBatchRequestId) {
+      throw new Error("MOCK_PRODUCT_BATCH_REQUEST_ID_REQUIRED");
+    }
+
+    const batchProducts = this.products.filter(
+      (product) => product.externalProductId === normalizedBatchRequestId,
+    );
+
+    if (batchProducts.length === 0) {
+      throw new Error("MOCK_PRODUCT_BATCH_NOT_FOUND");
+    }
+
+    // Simulate successful processing by Trendyol.
+    for (const product of batchProducts) {
+      product.status = "ACTIVE";
+    }
+
+    return {
+      batchRequestId: normalizedBatchRequestId,
+      items: batchProducts.map((product) => ({
+        requestItem: {
+          barcode: product.barcode,
+        },
+        status: "SUCCESS",
+        failureReasons: [],
+      })),
+      itemCount: batchProducts.length,
+      failedItemCount: 0,
+      batchRequestType: "PRODUCT",
     };
   }
 
   async updateListingStatus(
     externalProductId: string,
+    barcodes: string[],
     status: "ACTIVE" | "INACTIVE",
   ): Promise<SyncResult> {
-    const product = this.products.find(
-      (entry) => entry.externalProductId === externalProductId,
-    );
-
-    if (!product) {
+    if (barcodes.length === 0) {
       return {
         success: false,
-        message: "Mock marketplace product not found",
+        message: "At least one barcode is required",
       };
     }
 
-    product.status = status;
+    const uniqueBarcodes = [...new Set(barcodes)];
+
+    if (uniqueBarcodes.length !== barcodes.length) {
+      return {
+        success: false,
+        message: "Duplicate barcodes found",
+      };
+    }
+
+    const matchingProducts = this.products.filter(
+      (product) =>
+        product.externalProductId === externalProductId &&
+        product.barcode &&
+        uniqueBarcodes.includes(product.barcode),
+    );
+
+    if (matchingProducts.length !== uniqueBarcodes.length) {
+      return {
+        success: false,
+        message: "One or more mock marketplace variants were not found",
+      };
+    }
+
+    for (const product of matchingProducts) {
+      product.status = status;
+    }
+
+    const batchRequestId = `MOCK-STATUS-${this.storeId.slice(0, 8)}-${crypto.randomUUID()}`;
+
+    this.listingStatusBatches.set(batchRequestId, {
+      externalProductId,
+      status,
+      barcodes: uniqueBarcodes,
+    });
 
     return {
       success: true,
-      message: `Mock listing status updated to ${status}`,
-      externalId: externalProductId,
+      message: `Mock listing status update submitted: ${status}`,
+      externalId: batchRequestId,
+    };
+  }
+
+  async getListingStatusBatchResult(
+    batchRequestId: string,
+  ): Promise<MarketplaceProductBatchResult> {
+    const normalizedBatchRequestId = batchRequestId.trim();
+
+    if (!normalizedBatchRequestId) {
+      throw new Error("MOCK_LISTING_STATUS_BATCH_REQUEST_ID_REQUIRED");
+    }
+
+    const batch = this.listingStatusBatches.get(normalizedBatchRequestId);
+
+    if (!batch) {
+      throw new Error("MOCK_LISTING_STATUS_BATCH_NOT_FOUND");
+    }
+
+    const matchingProducts = this.products.filter(
+      (product) =>
+        product.externalProductId === batch.externalProductId &&
+        product.barcode &&
+        batch.barcodes.includes(product.barcode),
+    );
+
+    if (matchingProducts.length !== batch.barcodes.length) {
+      throw new Error("MOCK_LISTING_STATUS_BATCH_VARIANTS_MISMATCH");
+    }
+
+    for (const product of matchingProducts) {
+      product.status = batch.status;
+    }
+
+    return {
+      batchRequestId: normalizedBatchRequestId,
+      items: matchingProducts.map((product) => ({
+        requestItem: {
+          barcode: product.barcode,
+        },
+        status: "SUCCESS",
+        failureReasons: [],
+      })),
+      itemCount: matchingProducts.length,
+      failedItemCount: 0,
+      batchRequestType: "LISTING_STATUS",
     };
   }
 

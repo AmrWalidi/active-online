@@ -84,6 +84,12 @@ export async function mapMarketplaceProductsToCatalog({
         where: {
           organizationId,
           sku: marketplaceProduct.sku,
+          product: {
+            is: {
+              organizationId,
+              storeId,
+            },
+          },
         },
         include: {
           product: {
@@ -102,6 +108,12 @@ export async function mapMarketplaceProductsToCatalog({
         where: {
           organizationId,
           barcode: marketplaceProduct.barcode,
+          product: {
+            is: {
+              organizationId,
+              storeId,
+            },
+          },
         },
         include: {
           product: {

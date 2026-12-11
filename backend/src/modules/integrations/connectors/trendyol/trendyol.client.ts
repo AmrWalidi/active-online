@@ -1,4 +1,5 @@
 import { Buffer } from "node:buffer";
+import { TrendyolProductBatchResult } from "./trendyol-product.types";
 
 export type TrendyolEnvironment = "PRODUCTION" | "STAGE";
 
@@ -150,6 +151,23 @@ export class TrendyolClient {
     }
 
     return this.request<TrendyolStockBatchResult>(
+      `/integration/product/sellers/${this.getSellerId()}/products/batch-requests/${encodeURIComponent(normalizedBatchRequestId)}`,
+      {
+        method: "GET",
+      },
+    );
+  }
+
+  async getProductBatchResult(
+    batchRequestId: string,
+  ): Promise<TrendyolProductBatchResult> {
+    const normalizedBatchRequestId = batchRequestId.trim();
+
+    if (!normalizedBatchRequestId) {
+      throw new Error("TRENDYOL_BATCH_REQUEST_ID_REQUIRED");
+    }
+
+    return this.request<TrendyolProductBatchResult>(
       `/integration/product/sellers/${this.getSellerId()}/products/batch-requests/${encodeURIComponent(normalizedBatchRequestId)}`,
       {
         method: "GET",

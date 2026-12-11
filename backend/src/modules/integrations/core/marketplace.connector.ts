@@ -13,6 +13,7 @@ import {
   MarketplaceCapabilities,
   MarketplacePlatform,
   StockBatchResult,
+  MarketplaceProductBatchResult,
 } from "./marketplace.types";
 
 export interface MarketplaceConnector {
@@ -29,10 +30,17 @@ export interface MarketplaceConnector {
   // Active Online -> Marketplace
   updateStock(items: StockUpdate[]): Promise<SyncResult>;
   getStockBatchResult?(batchRequestId: string): Promise<StockBatchResult>;
+  getProductBatchResult?(
+    batchRequestId: string,
+  ): Promise<MarketplaceProductBatchResult>;
+  getListingStatusBatchResult?(
+    batchRequestId: string,
+  ): Promise<MarketplaceProductBatchResult>;
   updatePrices(items: PriceUpdate[]): Promise<SyncResult>;
   publishProduct(product: MarketplaceProductInput): Promise<SyncResult>;
   updateListingStatus(
     externalProductId: string,
+    barcodes: string[],
     status: "ACTIVE" | "INACTIVE",
   ): Promise<SyncResult>;
 }

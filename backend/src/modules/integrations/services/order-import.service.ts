@@ -1,7 +1,7 @@
 import { createHash } from "crypto";
 import { prisma } from "../../../config/prisma";
 import { createOrderService } from "../../orders/orders.service";
-import { MarketplaceOrderInput } from "../integrations.schemas";
+import { MarketplaceOrderInput } from "../schemas/integrations.schemas";
 import { MarketplaceOrder } from "../core/marketplace.types";
 
 type ImportOrderOptions = {

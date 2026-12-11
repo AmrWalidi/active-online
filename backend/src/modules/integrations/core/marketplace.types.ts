@@ -71,13 +71,19 @@ export interface MarketplaceProduct {
 /**
  * A product payload that Active Online wants to publish.
  */
-export interface MarketplaceProductInput {
+export interface MarketplaceProductVariantInput {
+  variantId: string;
   sku: string;
   barcode?: string;
-  name: string;
-  description?: string;
   price: number;
   stock: number;
+  metadata?: Record<string, unknown>;
+}
+export interface MarketplaceProductInput {
+  name: string;
+  description?: string;
+  variants: MarketplaceProductVariantInput[];
+  metadata?: Record<string, unknown>;
 }
 
 export interface MarketplaceStock {
@@ -122,6 +128,21 @@ export interface StockBatchResult {
     requestItem?: {
       barcode?: string;
       quantity?: number;
+    };
+    status: string;
+    failureReasons?: string[];
+  }[];
+  itemCount?: number;
+  failedItemCount?: number;
+  batchRequestType?: string;
+}
+
+export interface MarketplaceProductBatchResult {
+  batchRequestId: string;
+  items: {
+    requestItem?: {
+      barcode?: string;
+      [key: string]: unknown;
     };
     status: string;
     failureReasons?: string[];

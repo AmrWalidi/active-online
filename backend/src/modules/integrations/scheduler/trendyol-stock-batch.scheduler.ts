@@ -86,10 +86,51 @@ async function pollTrendyolBatches() {
           );
         }
       } catch (error) {
-        // The job remains eligible for a later retry.
+        const errorMessage =
+          error instanceof Error ? error.message : "Unknown error";
+
+        // An in-memory mock batch cannot be recovered after it disappears.
+        if (
+          process.env.MARKETPLACE_MOCK_MODE === "true" &&
+          job.operation === "SYNC_STOCK" &&
+          errorMessage === "MOCK_STOCK_BATCH_NOT_FOUND"
+        ) {
+          const previousResult =
+            job.result &&
+            typeof job.result === "object" &&
+            !Array.isArray(job.result)
+              ? (job.result as Prisma.JsonObject)
+              : {};
+
+          await prisma.syncJob.updateMany({
+            where: {
+              id: job.id,
+              organizationId: job.organizationId,
+              status: "RUNNING",
+            },
+            data: {
+              status: "FAILED",
+              finishedAt: new Date(),
+              lastError: errorMessage,
+              result: {
+                ...previousResult,
+                batchStatus: "FAILED",
+                batchError: errorMessage,
+              } as Prisma.InputJsonValue,
+            },
+          });
+
+          console.warn(
+            `Trendyol mock stock job ${job.id} marked FAILED because its in-memory batch no longer exists.`,
+          );
+
+          continue;
+        }
+
+        // Other errors remain eligible for retry.
         console.error(
           `Trendyol ${job.operation} batch polling failed for job ${job.id}:`,
-          error instanceof Error ? error.message : "Unknown error",
+          errorMessage,
         );
       }
     }

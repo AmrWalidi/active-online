@@ -6,6 +6,7 @@ import {
   LayoutDashboard,
   ShoppingCart,
   Package,
+  Tags,
   Store,
   Factory,
   Users,
@@ -17,6 +18,7 @@ import {
 export type PageKey =
   | "dashboard"
   | "orders"
+  | "products"
   | "integrations"
   | "stores"
   | "employees"
@@ -43,6 +45,12 @@ const navigation = [
     page: "orders" as const,
     icon: ShoppingCart,
     permission: "orders.read",
+  },
+  {
+    label: "Products",
+    page: "products" as const,
+    icon: Tags,
+    permission: "inventory.read",
   },
   {
     label: "Integrations",

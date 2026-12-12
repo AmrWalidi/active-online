@@ -29,12 +29,15 @@ export interface TrendyolStockBatchItem {
 
 export interface TrendyolStockBatchResult {
   batchRequestId: string;
+  status: "IN_PROGRESS" | "COMPLETED";
   items: TrendyolStockBatchItem[];
   itemCount?: number;
   failedItemCount?: number;
   batchRequestType?: string;
+  creationDate?: number;
+  lastModification?: number;
+  sourceType?: string;
 }
-
 export class TrendyolApiError extends Error {
   constructor(
     public readonly status: number,

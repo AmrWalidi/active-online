@@ -125,3 +125,255 @@
     font-size: 12px;
   }
 }
+
+/* ============================================
+   Trendyol order synchronization
+============================================ */
+
+.orders-sync-section {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 20px;
+  margin-bottom: 20px;
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+}
+
+.orders-sync-info {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.orders-sync-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  border-radius: 10px;
+  background: #eff6ff;
+  color: #2563eb;
+}
+
+.orders-sync-info h3 {
+  margin: 0 0 5px;
+  color: #1f2937;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.orders-sync-info p {
+  margin: 0;
+  color: #6b7280;
+  font-size: 13px;
+}
+
+.orders-sync-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.orders-sync-controls select {
+  min-width: 190px;
+  padding: 10px 12px;
+  border: 1px solid #d1d5db;
+  border-radius: 7px;
+  background: #ffffff;
+  color: #374151;
+  font-size: 13px;
+  outline: none;
+}
+
+.orders-sync-controls select:focus {
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.12);
+}
+
+.orders-sync-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 15px;
+  border: 1px solid #2563eb;
+  border-radius: 7px;
+  background: #2563eb;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  white-space: nowrap;
+}
+
+.orders-sync-button:hover:not(:disabled) {
+  background: #1d4ed8;
+  border-color: #1d4ed8;
+}
+
+.orders-sync-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.orders-spinning {
+  animation: orders-spin 1s linear infinite;
+}
+
+@keyframes orders-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ============================================
+   Synchronization results
+============================================ */
+
+.orders-sync-result {
+  padding: 20px;
+  margin-bottom: 20px;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  background: #ffffff;
+}
+
+.orders-sync-success {
+  border-left: 4px solid #16a34a;
+}
+
+.orders-sync-failed {
+  border-left: 4px solid #dc2626;
+}
+
+.orders-sync-result-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.orders-sync-result-header h3 {
+  margin: 0;
+  color: #1f2937;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.orders-sync-result-header span {
+  padding: 5px 10px;
+  border-radius: 20px;
+  background: #f3f4f6;
+  color: #374151;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.orders-sync-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.orders-sync-stats > div {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 14px;
+  border: 1px solid #e5e7eb;
+  border-radius: 9px;
+  background: #f9fafb;
+}
+
+.orders-sync-stats span {
+  color: #6b7280;
+  font-size: 12px;
+}
+
+.orders-sync-stats strong {
+  color: #111827;
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.orders-sync-job-id {
+  margin: 16px 0 0;
+  color: #6b7280;
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
+.orders-sync-failures {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid #e5e7eb;
+}
+
+.orders-sync-failures h4 {
+  margin: 0 0 12px;
+  color: #991b1b;
+  font-size: 13px;
+}
+
+.orders-sync-failures > div {
+  padding: 12px;
+  margin-bottom: 8px;
+  border: 1px solid #fecaca;
+  border-radius: 8px;
+  background: #fef2f2;
+}
+
+.orders-sync-failures strong {
+  color: #991b1b;
+  font-size: 12px;
+}
+
+.orders-sync-failures p {
+  margin: 5px 0 0;
+  color: #7f1d1d;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+/* ============================================
+   Responsive layout
+============================================ */
+
+@media (max-width: 768px) {
+  .orders-sync-section {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .orders-sync-controls {
+    width: 100%;
+  }
+
+  .orders-sync-controls select {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
+@media (max-width: 480px) {
+  .orders-sync-controls {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .orders-sync-controls select,
+  .orders-sync-button {
+    width: 100%;
+  }
+
+  .orders-sync-stats {
+    grid-template-columns: 1fr;
+  }
+}

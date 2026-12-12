@@ -9,15 +9,19 @@ import {
 } from "lucide-react";
 
 import MainLayout from "../../components/layout/MainLayout";
-import { getIntegrationStores } from "../../services/integrationServices";
+import type { PageKey } from "../../components/layout/Sidebar";
+import TrendyolCredentialsPanel from "../../components/integrations/TrendyolCredentialsPanel";
+
+import {
+  getIntegrationStores,
+  getIntegrationHealth,
+} from "../../services/integrationServices";
 import { getOrders } from "../../services/orderServices";
 
 import type { AuthUser } from "../../types/auth";
-import type { PageKey } from "../../components/layout/Sidebar";
 import type { IntegrationStore } from "../../types/integration";
-import type { Order } from "../../types/order";
-import { getIntegrationHealth } from "../../services/integrationServices";
 import type { IntegrationHealth } from "../../types/integrationHealth";
+import type { Order } from "../../types/order";
 
 interface IntegrationsPageProps {
   user: AuthUser;
@@ -363,9 +367,7 @@ export default function IntegrationsPage({
                   </div>
 
                   {store.platform === "TRENDYOL" && (
-                    <div className="integration-simulation-note">
-                      Simulated webhook integration
-                    </div>
+                    <TrendyolCredentialsPanel storeId={store.id} />
                   )}
                 </div>
               ))}

@@ -79,6 +79,19 @@ export const trendyolOrderSyncSchema = z
     }
   });
 
+export const trendyolCredentialsSchema = z.object({
+  sellerId: z.string().trim().min(1).max(100),
+  apiKey: z.string().trim().min(1).max(500),
+  apiSecret: z.string().trim().min(1).max(500),
+  environment: z.enum(["PRODUCTION", "STAGE"]),
+  userAgentName: z.string().trim().min(1).max(200),
+  storeFrontCode: z.string().trim().max(100).optional(),
+});
+
+export type TrendyolCredentialsInput = z.infer<
+  typeof trendyolCredentialsSchema
+>;
+
 export type TrendyolOrderSyncInput = z.infer<typeof trendyolOrderSyncSchema>;
 
 export type TrendyolProductPublishInput = z.infer<

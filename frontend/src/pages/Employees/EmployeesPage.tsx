@@ -30,6 +30,7 @@ interface EmployeesPageProps {
     page:
       | "dashboard"
       | "orders"
+      | "products"
       | "integrations"
       | "employees"
       | "stores"

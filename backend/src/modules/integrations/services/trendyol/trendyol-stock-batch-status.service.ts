@@ -73,15 +73,42 @@ export async function checkTrendyolStockBatch({
     throw new Error("Mock marketplace mode is disabled in production");
   }
 
-  const connector = mockMode
-    ? createMockTrendyolConnector(job.storeId)
-    : await createTrendyolConnector(job.storeId, organizationId);
+  const submittedItems = Array.isArray(previousResult.items)
+    ? previousResult.items.filter(
+        (item): item is Prisma.JsonObject =>
+          typeof item === "object" && item !== null && !Array.isArray(item),
+      )
+    : [];
 
-  if (!connector.getStockBatchResult) {
-    throw new Error("STOCK_BATCH_STATUS_NOT_SUPPORTED");
-  }
+  const batch = mockMode
+    ? {
+        batchRequestId,
+        items: submittedItems.map((item) => ({
+          requestItem: {
+            barcode:
+              typeof item.barcode === "string" ? item.barcode : undefined,
+            quantity:
+              typeof item.quantity === "number" ? item.quantity : undefined,
+          },
+          status: "SUCCESS",
+          failureReasons: [],
+        })),
+        itemCount: submittedItems.length,
+        failedItemCount: 0,
+        batchRequestType: "STOCK" as const,
+      }
+    : await (async () => {
+        const connector = await createTrendyolConnector(
+          job.storeId,
+          organizationId,
+        );
 
-  const batch = await connector.getStockBatchResult(batchRequestId);
+        if (!connector.getStockBatchResult) {
+          throw new Error("STOCK_BATCH_STATUS_NOT_SUPPORTED");
+        }
+
+        return connector.getStockBatchResult(batchRequestId);
+      })();
 
   // 4. Count successful, failed, and pending items.
   const items = batch.items ?? [];
@@ -93,12 +120,6 @@ export async function checkTrendyolStockBatch({
   const failedItems = items.filter(
     (item) => item.status.trim().toUpperCase() === "FAILED",
   );
-  const submittedItems = Array.isArray(previousResult.items)
-    ? previousResult.items.filter(
-        (item): item is Prisma.JsonObject =>
-          typeof item === "object" && item !== null && !Array.isArray(item),
-      )
-    : [];
   const totalProcessed = successfulItems.length;
   const totalFailed = failedItems.length;
 

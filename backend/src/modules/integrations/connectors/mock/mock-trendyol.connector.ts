@@ -17,6 +17,8 @@ import {
   StockBatchResult,
 } from "../../core/marketplace.types";
 
+type MockProductBatchOutcome = "SUCCESS" | "PARTIAL" | "FAILED" | "PENDING";
+
 export class MockTrendyolConnector implements MarketplaceConnector {
   readonly platform = "TRENDYOL" as const;
 
@@ -29,6 +31,13 @@ export class MockTrendyolConnector implements MarketplaceConnector {
     supportsProductPublish: true,
     supportsListingStatusUpdate: true,
   };
+
+  private readonly productBatchOutcome: MockProductBatchOutcome =
+    process.env.MOCK_TRENDYOL_PRODUCT_BATCH_OUTCOME === "PARTIAL" ||
+    process.env.MOCK_TRENDYOL_PRODUCT_BATCH_OUTCOME === "FAILED" ||
+    process.env.MOCK_TRENDYOL_PRODUCT_BATCH_OUTCOME === "PENDING"
+      ? process.env.MOCK_TRENDYOL_PRODUCT_BATCH_OUTCOME
+      : "SUCCESS";
 
   private products: MarketplaceProduct[];
   private stock: MarketplaceStock[];
@@ -479,22 +488,54 @@ export class MockTrendyolConnector implements MarketplaceConnector {
       throw new Error("MOCK_PRODUCT_BATCH_NOT_FOUND");
     }
 
-    // Simulate successful processing by Trendyol.
-    for (const product of batchProducts) {
-      product.status = "ACTIVE";
-    }
+    const items = batchProducts.map((product, index) => {
+      let status: string;
+      let failureReasons: string[] = [];
 
-    return {
-      batchRequestId: normalizedBatchRequestId,
-      items: batchProducts.map((product) => ({
+      switch (this.productBatchOutcome) {
+        case "SUCCESS":
+          status = "SUCCESS";
+          break;
+
+        case "PARTIAL":
+          status = index === 0 ? "SUCCESS" : "FAILED";
+          failureReasons = status === "FAILED" ? ["MOCK_VALIDATION_ERROR"] : [];
+          break;
+
+        case "FAILED":
+          status = "FAILED";
+          failureReasons = ["MOCK_PRODUCT_REJECTED"];
+          break;
+
+        case "PENDING":
+          status = "IN_PROGRESS";
+          break;
+      }
+
+      if (status === "SUCCESS") {
+        product.status = "ACTIVE";
+      } else if (status === "FAILED") {
+        product.status = "ERROR";
+      }
+
+      return {
         requestItem: {
           barcode: product.barcode,
         },
-        status: "SUCCESS",
-        failureReasons: [],
-      })),
-      itemCount: batchProducts.length,
-      failedItemCount: 0,
+        status,
+        failureReasons,
+      };
+    });
+
+    const failedItemCount = items.filter(
+      (item) => item.status === "FAILED",
+    ).length;
+
+    return {
+      batchRequestId: normalizedBatchRequestId,
+      items,
+      itemCount: items.length,
+      failedItemCount,
       batchRequestType: "PRODUCT",
     };
   }

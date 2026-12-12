@@ -142,3 +142,22 @@ export async function markCredentialsValidated(
     throw new Error("Marketplace credentials not found");
   }
 }
+
+export async function getMarketplaceCredentialMetadata(
+  storeId: string,
+  organizationId: string,
+) {
+  await verifyStoreOwnership(storeId, organizationId);
+
+  return prisma.marketplaceCredential.findUnique({
+    where: { storeId },
+    select: {
+      id: true,
+      storeId: true,
+      expiresAt: true,
+      lastValidatedAt: true,
+      createdAt: true,
+      updatedAt: true,
+    },
+  });
+}

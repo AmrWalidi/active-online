@@ -4,8 +4,8 @@ export interface TrendyolProductImage {
 
 export interface TrendyolProductAttribute {
   attributeId: number;
-  attributeValueId?: number;
-  customAttributeValue?: string;
+  attributeValueIds?: number[];
+  attributeValue?: string;
 }
 
 export interface TrendyolProductPublishMetadata {

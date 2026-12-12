@@ -5,6 +5,7 @@ import { marketplaceOrderSchema } from "../schemas/integrations.schemas";
 import {
   trendyolOrderSyncSchema,
   trendyolProductPublishSchema,
+  trendyolCredentialsSchema,
 } from "../schemas/trendyol-integrations.schemas";
 import { recordSyncLog } from "./integrations.controller";
 import { syncTrendyolOrders } from "./../services/trendyol/trendyol-order-sync.service";
@@ -17,6 +18,294 @@ import { syncTrendyolPrices } from "../services/trendyol/trendyol-price-sync.ser
 import { publishTrendyolProduct } from "../services/trendyol/trendyol-product-publish.service";
 import { updateTrendyolListingStatus } from "../services/trendyol/trendyol-listing-status.service";
 import { checkTrendyolListingStatusBatch } from "../services/trendyol/trendyol-listing-status-batch.service";
+import { checkTrendyolProductBatch } from "../services/trendyol/trendyol-product-publish-status.service";
+import {
+  saveMarketplaceCredentials,
+  getMarketplaceCredentialMetadata,
+  deleteMarketplaceCredentials,
+  markCredentialsValidated,
+} from "../services/marketplace-credentials.service";
+
+import { createTrendyolConnector } from "../connectors/trendyol/trendyol.factory";
+import { createMockTrendyolConnector } from "../connectors/mock/mock-trendyol.factory";
+
+export async function saveTrendyolCredentialsController(
+  req: Request,
+  res: Response,
+) {
+  try {
+    const organizationId = req.user?.organizationId;
+    const storeIdParam = req.params.storeId;
+    const storeId = Array.isArray(storeIdParam)
+      ? storeIdParam[0]
+      : storeIdParam;
+
+    if (!storeId) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid store ID",
+      });
+    }
+
+    if (!organizationId) {
+      return res.status(401).json({
+        success: false,
+        message: "Unauthorized",
+      });
+    }
+
+    const parsed = trendyolCredentialsSchema.safeParse(req.body);
+
+    if (!parsed.success) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid Trendyol credentials",
+        errors: parsed.error.flatten(),
+      });
+    }
+
+    const store = await prisma.store.findFirst({
+      where: {
+        id: storeId,
+        organizationId,
+        platform: "TRENDYOL",
+      },
+      select: {
+        id: true,
+      },
+    });
+
+    if (!store) {
+      return res.status(404).json({
+        success: false,
+        message: "Trendyol store not found",
+      });
+    }
+
+    const credentials = await saveMarketplaceCredentials(
+      storeId,
+      organizationId,
+      parsed.data,
+    );
+
+    return res.status(200).json({
+      success: true,
+      message: "Trendyol credentials saved successfully",
+      data: credentials,
+    });
+  } catch (error) {
+    console.error("Save Trendyol credentials error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Unable to save Trendyol credentials",
+    });
+  }
+}
+
+export async function getTrendyolCredentialsController(
+  req: Request,
+  res: Response,
+) {
+  try {
+    const organizationId = req.user?.organizationId;
+    const storeIdParam = req.params.storeId;
+    const storeId = Array.isArray(storeIdParam)
+      ? storeIdParam[0]
+      : storeIdParam;
+
+    if (!organizationId) {
+      return res.status(401).json({
+        success: false,
+        message: "Unauthorized",
+      });
+    }
+
+    if (!storeId) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid store ID",
+      });
+    }
+
+    const store = await prisma.store.findFirst({
+      where: {
+        id: storeId,
+        organizationId,
+        platform: "TRENDYOL",
+      },
+      select: {
+        id: true,
+      },
+    });
+
+    if (!store) {
+      return res.status(404).json({
+        success: false,
+        message: "Trendyol store not found",
+      });
+    }
+
+    const metadata = await getMarketplaceCredentialMetadata(
+      storeId,
+      organizationId,
+    );
+
+    return res.status(200).json({
+      success: true,
+      data: {
+        configured: metadata !== null,
+        credentials: metadata,
+      },
+    });
+  } catch (error) {
+    console.error("Get Trendyol credentials error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Unable to retrieve Trendyol credential status",
+    });
+  }
+}
+
+export async function deleteTrendyolCredentialsController(
+  req: Request,
+  res: Response,
+) {
+  try {
+    const organizationId = req.user?.organizationId;
+    const storeIdParam = req.params.storeId;
+    const storeId = Array.isArray(storeIdParam)
+      ? storeIdParam[0]
+      : storeIdParam;
+
+    if (!organizationId) {
+      return res.status(401).json({
+        success: false,
+        message: "Unauthorized",
+      });
+    }
+
+    if (!storeId) {
+      return res.status(400).json({
+        success: false,
+        massage: "Invalid store ID",
+      });
+    }
+
+    const store = await prisma.store.findFirst({
+      where: {
+        id: storeId,
+        organizationId,
+        platform: "TRENDYOL",
+      },
+      select: {
+        id: true,
+      },
+    });
+
+    if (!store) {
+      return res.status(404).json({
+        success: false,
+        message: "Trendyol store not found",
+      });
+    }
+
+    await deleteMarketplaceCredentials(storeId, organizationId);
+
+    return res.status(200).json({
+      success: true,
+      message: "Trendyol credentials deleted successfully",
+    });
+  } catch (error) {
+    console.error("Delete Trendyol credentials error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Unable to delete Trendyol credentials",
+    });
+  }
+}
+
+export async function testTrendyolConnectionController(
+  req: Request,
+  res: Response,
+) {
+  try {
+    const organizationId = req.user?.organizationId;
+    const storeIdParam = req.params.storeId;
+    const storeId = Array.isArray(storeIdParam)
+      ? storeIdParam[0]
+      : storeIdParam;
+
+    if (!organizationId) {
+      return res.status(401).json({
+        success: false,
+        message: "Unauthorized",
+      });
+    }
+
+    if (!storeId) {
+      return res.status(400).json({
+        success: false,
+        massage: "Invalid store ID",
+      });
+    }
+
+    const store = await prisma.store.findFirst({
+      where: {
+        id: storeId,
+        organizationId,
+        platform: "TRENDYOL",
+      },
+      select: {
+        id: true,
+      },
+    });
+
+    if (!store) {
+      return res.status(404).json({
+        success: false,
+        message: "Trendyol store not found",
+      });
+    }
+
+    const mockMode = process.env.MARKETPLACE_MOCK_MODE === "true";
+
+    if (mockMode && process.env.NODE_ENV === "production") {
+      return res.status(403).json({
+        success: false,
+        message: "Mock mode is not permitted in production",
+      });
+    }
+
+    const connector = mockMode
+      ? createMockTrendyolConnector(storeId)
+      : await createTrendyolConnector(storeId, organizationId);
+
+    const result = await connector.testConnection();
+
+    if (result.success && !mockMode) {
+      await markCredentialsValidated(storeId, organizationId);
+    }
+
+    return res.status(result.success ? 200 : 502).json({
+      success: result.success,
+      message: result.message,
+      data: {
+        mode: mockMode ? "MOCK" : "REAL",
+        connection: result,
+      },
+    });
+  } catch (error) {
+    console.error("Test Trendyol connection error:", error);
+
+    return res.status(502).json({
+      success: false,
+      message: "Trendyol connection test failed",
+    });
+  }
+}
 
 export async function receiveTrendyolOrder(req: Request, res: Response) {
   let storeId: string | undefined;
@@ -774,6 +1063,52 @@ export async function checkTrendyolListingStatusBatchController(
     return res.status(500).json({
       success: false,
       message: "Failed to retrieve Trendyol listing status batch",
+    });
+  }
+}
+
+export async function checkTrendyolProductBatchController(
+  req: Request,
+  res: Response,
+) {
+  try {
+    const organizationId = req.user!.organizationId;
+    const storeIdParam = req.params.storeId;
+    const listingIdParam = req.params.listingId;
+    const storeId = Array.isArray(storeIdParam)
+      ? storeIdParam[0]
+      : storeIdParam;
+    const listingId = Array.isArray(listingIdParam)
+      ? listingIdParam[0]
+      : listingIdParam;
+
+    if (!storeId || !listingId) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid store or listing ID",
+      });
+    }
+
+    const result = await checkTrendyolProductBatch({
+      organizationId,
+      storeId,
+      listingId,
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: "Trendyol product publishing batch checked",
+      data: result,
+    });
+  } catch (error) {
+    const message =
+      error instanceof Error
+        ? error.message
+        : "Unable to check Trendyol product publishing batch";
+
+    return res.status(400).json({
+      success: false,
+      message,
     });
   }
 }

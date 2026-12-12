@@ -12,6 +12,11 @@ import {
   publishTrendyolProductController,
   updateTrendyolListingStatusController,
   checkTrendyolListingStatusBatchController,
+  checkTrendyolProductBatchController,
+  saveTrendyolCredentialsController,
+  getTrendyolCredentialsController,
+  deleteTrendyolCredentialsController,
+  testTrendyolConnectionController,
 } from "../integrations/controllers/trendyol-integration.controller";
 import { getIntegrationHealth } from "./controllers/integrations-health.controller";
 import {
@@ -30,6 +35,34 @@ router.get(
   authenticate,
   requirePermission("stores.read"),
   getIntegrationHealth,
+);
+
+router.put(
+  "/trendyol/stores/:storeId/credentials",
+  authenticate,
+  requirePermission("stores.manage"),
+  saveTrendyolCredentialsController,
+);
+
+router.get(
+  "/trendyol/stores/:storeId/credentials",
+  authenticate,
+  requirePermission("stores.manage"),
+  getTrendyolCredentialsController,
+);
+
+router.delete(
+  "/trendyol/stores/:storeId/credentials",
+  authenticate,
+  requirePermission("stores.manage"),
+  deleteTrendyolCredentialsController,
+);
+
+router.post(
+  "/trendyol/stores/:storeId/test-connection",
+  authenticate,
+  requirePermission("stores.manage"),
+  testTrendyolConnectionController,
 );
 
 // Manually synchronize orders from a connected Trendyol seller account.
@@ -59,6 +92,13 @@ router.post(
   authenticate,
   requirePermission("stores.manage"),
   publishTrendyolProductController,
+);
+
+router.get(
+  "/trendyol/stores/:storeId/listings/:listingId/product-batch",
+  authenticate,
+  requirePermission("stores.manage"),
+  checkTrendyolProductBatchController,
 );
 
 router.patch(

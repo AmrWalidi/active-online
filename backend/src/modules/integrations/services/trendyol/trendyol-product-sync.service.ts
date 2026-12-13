@@ -5,7 +5,7 @@ import { createMockTrendyolConnector } from "../../connectors/mock/mock-trendyol
 import { ProductSyncParams } from "../../core/marketplace.types";
 import { mapMarketplaceProductsToCatalog } from "./../marketplace-product-mapping.service";
 
-const PAGE_SIZE = 200;
+const PAGE_SIZE = 100;
 const MAX_PAGES = 50;
 
 interface TrendyolProductSyncParams {

@@ -116,6 +116,7 @@ enum SyncJobStatus {
 
 enum SyncOperation {
   IMPORT_ORDERS
+  IMPORT_STOCK
   SYNC_PRODUCTS
   SYNC_STOCK
   SYNC_PRICES

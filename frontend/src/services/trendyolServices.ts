@@ -249,6 +249,15 @@ export async function checkTrendyolStockBatchStatus(jobId: string) {
   );
 }
 
+export async function importTrendyolStock(storeId: string) {
+  return apiRequest<TrendyolApiResponse<TrendyolStockPriceSyncResult>>(
+    `/integrations/trendyol/stores/${storeId}/stock-import`,
+    {
+      method: "POST",
+    },
+  );
+}
+
 // ============================================
 // Price synchronization
 // ============================================

@@ -1,5 +1,18 @@
 /* Trendyol stock synchronization */
 
+.products-sync-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.products-sync-message {
+  margin-top: 10px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
 .products-sync-section {
   display: flex;
   align-items: center;

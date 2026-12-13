@@ -13,6 +13,8 @@ import {
   shipStockSchema,
 } from "./inventory.schemas";
 
+import { publishVariantStockToTrendyol } from "../integrations/services/trendyol/trendyol-stock-sync.service";
+
 type OperationInput = {
   variantId: string;
   warehouseId: string;
@@ -77,7 +79,7 @@ async function performStockOperation(
   userId: string,
   operation: "INBOUND" | "RESERVATION" | "RELEASE" | "SHIPMENT",
 ) {
-  return prisma.$transaction(async (tx) => {
+  const updatedInventory = await prisma.$transaction(async (tx) => {
     await validateOwnership(
       tx,
       input.variantId,
@@ -231,6 +233,23 @@ async function performStockOperation(
 
     return updatedInventory;
   });
+
+  // Publish only after the central inventory transaction commits.
+  if (operation !== "SHIPMENT" && updatedInventory) {
+    try {
+      await publishVariantStockToTrendyol({
+        organizationId,
+        variantId: input.variantId,
+      });
+    } catch (error) {
+      console.error(
+        "Automatic Trendyol stock synchronization failed:",
+        error instanceof Error ? error.message : error,
+      );
+    }
+  }
+
+  return updatedInventory;
 }
 
 function createOperationHandler(

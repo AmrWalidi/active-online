@@ -25,6 +25,7 @@ import {
 import { getProducts } from "../../services/productServices";
 import {
   syncTrendyolStock,
+  importTrendyolStock,
   checkTrendyolStockBatchStatus,
 } from "../../services/trendyolServices";
 
@@ -55,6 +56,8 @@ export default function InventoryPage({
   const [error, setError] = useState("");
 
   const [syncingStock, setSyncingStock] = useState(false);
+  const [importingStock, setImportingStock] = useState(false);
+  const [stockImportMessage, setStockImportMessage] = useState("");
   const [stockSyncMessage, setStockSyncMessage] = useState("");
   const [stockSyncJobId, setStockSyncJobId] = useState<string | null>(null);
 
@@ -185,6 +188,40 @@ export default function InventoryPage({
       );
     } finally {
       setSyncingStock(false);
+    }
+  }
+
+  async function handleTrendyolStockImport() {
+    if (!user.permissions.includes("stores.manage")) return;
+
+    const trendyolStore = stores.find(
+      (store) => store.platform === "TRENDYOL" && store.status === "ACTIVE",
+    );
+
+    if (!trendyolStore) {
+      setError("No active Trendyol store is available for stock import.");
+      return;
+    }
+
+    try {
+      setImportingStock(true);
+      setError("");
+      setStockImportMessage("");
+
+      const response = await importTrendyolStock(trendyolStore.id);
+      const result = response.data;
+
+      setStockImportMessage(
+        `Import ${result.status.toLowerCase()}: ${result.totalProcessed} imported, ${result.totalFailed} failed.`,
+      );
+
+      await loadData(true);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Trendyol stock import failed.",
+      );
+    } finally {
+      setImportingStock(false);
     }
   }
 
@@ -476,18 +513,39 @@ export default function InventoryPage({
                 </div>
               </div>
 
-              <button
-                type="button"
-                className="products-button products-button-primary"
-                onClick={() => void handleTrendyolStockSync()}
-                disabled={syncingStock || activeTrendyolStores.length === 0}
-              >
-                <RefreshCw
-                  size={16}
-                  className={syncingStock ? "products-spinning" : ""}
-                />
-                {syncingStock ? "Synchronizing..." : "Sync Trendyol Stock"}
-              </button>
+              <div className="products-sync-actions">
+                <button
+                  type="button"
+                  className="products-button products-button-primary"
+                  onClick={() => void handleTrendyolStockSync()}
+                  disabled={syncingStock || activeTrendyolStores.length === 0}
+                >
+                  <RefreshCw
+                    size={16}
+                    className={syncingStock ? "products-spinning" : ""}
+                  />
+                  {syncingStock ? "Synchronizing..." : "Sync Stock to Trendyol"}
+                </button>
+
+                <button
+                  type="button"
+                  className="products-button products-button-secondary"
+                  onClick={() => void handleTrendyolStockImport()}
+                  disabled={importingStock || activeTrendyolStores.length === 0}
+                >
+                  <RefreshCw
+                    size={16}
+                    className={importingStock ? "products-spinning" : ""}
+                  />
+                  {importingStock
+                    ? "Importing..."
+                    : "Import Stock from Trendyol"}
+                </button>
+              </div>
+
+              {stockImportMessage && (
+                <p className="products-sync-message">{stockImportMessage}</p>
+              )}
             </section>
           )}
 

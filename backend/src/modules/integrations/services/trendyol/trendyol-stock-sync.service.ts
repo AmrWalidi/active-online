@@ -11,6 +11,11 @@ interface TrendyolStockSyncParams {
   storeId: string;
 }
 
+interface PublishVariantStockParams {
+  organizationId: string;
+  variantId: string;
+}
+
 export async function syncTrendyolStock({
   organizationId,
   storeId,
@@ -258,4 +263,222 @@ export async function syncTrendyolStock({
 
     throw error;
   }
+}
+
+export async function publishVariantStockToTrendyol({
+  organizationId,
+  variantId,
+}: PublishVariantStockParams) {
+  const listings = await prisma.marketplaceListingVariant.findMany({
+    where: {
+      variantId,
+      listing: {
+        organizationId,
+        status: "ACTIVE",
+        store: {
+          organizationId,
+          platform: "TRENDYOL",
+          status: "ACTIVE",
+        },
+      },
+    },
+    include: {
+      listing: {
+        select: {
+          storeId: true,
+        },
+      },
+      variant: {
+        select: {
+          sku: true,
+          inventory: {
+            where: {
+              warehouse: {
+                organizationId,
+              },
+            },
+            select: {
+              availableQuantity: true,
+            },
+          },
+        },
+      },
+    },
+  });
+
+  if (listings.length === 0) {
+    return [];
+  }
+
+  const availableQuantity = listings[0].variant.inventory.reduce(
+    (total, inventory) => total + inventory.availableQuantity,
+    0,
+  );
+
+  const listingsByStore = new Map<string, typeof listings>();
+
+  for (const listing of listings) {
+    const storeId = listing.listing.storeId;
+    const existing = listingsByStore.get(storeId) ?? [];
+
+    existing.push(listing);
+    listingsByStore.set(storeId, existing);
+  }
+
+  const results = [];
+
+  for (const [storeId, storeListings] of listingsByStore) {
+    const job = await prisma.syncJob.create({
+      data: {
+        organizationId,
+        storeId,
+        operation: "SYNC_STOCK",
+        status: "PENDING",
+        payload: {
+          source: "CENTRAL_INVENTORY_AUTO_UPDATE",
+          variantId,
+          stockPolicy: "AVAILABLE_QUANTITY",
+        },
+      },
+    });
+
+    try {
+      const mockMode = process.env.MARKETPLACE_MOCK_MODE === "true";
+
+      if (mockMode && process.env.NODE_ENV === "production") {
+        throw new Error("Mock marketplace mode is disabled in production");
+      }
+
+      const connector = mockMode
+        ? createMockTrendyolConnector(storeId)
+        : await createTrendyolConnector(storeId, organizationId);
+
+      const updates: StockUpdate[] = [];
+      const marketplaceVariantIds = new Map<string, string>();
+
+      for (const listing of storeListings) {
+        const barcode = listing.externalBarcode?.trim();
+
+        if (!barcode) {
+          throw new Error(`TRENDYOL_BARCODE_REQUIRED:${listing.id}`);
+        }
+
+        updates.push({
+          sku: listing.externalSku ?? listing.variant.sku,
+          barcode,
+          quantity: availableQuantity,
+        });
+
+        marketplaceVariantIds.set(barcode, listing.id);
+      }
+
+      await prisma.syncJob.update({
+        where: { id: job.id },
+        data: {
+          status: "RUNNING",
+          startedAt: new Date(),
+          attempts: { increment: 1 },
+        },
+      });
+
+      const syncResult = await connector.updateStock(updates);
+
+      if (!syncResult.success) {
+        throw new Error(syncResult.message);
+      }
+
+      const isCompleted =
+        mockMode && process.env.MARKETPLACE_MOCK_ASYNC_STOCK !== "true";
+
+      if (isCompleted) {
+        await prisma.$transaction(
+          storeListings.map((listing) =>
+            prisma.marketplaceListingVariant.update({
+              where: {
+                id: listing.id,
+              },
+              data: {
+                stockQuantity: availableQuantity,
+              },
+            }),
+          ),
+        );
+      }
+
+      const batchRequestId = syncResult.externalId ?? null;
+
+      if (!mockMode && !batchRequestId) {
+        throw new Error("TRENDYOL_BATCH_REQUEST_ID_MISSING");
+      }
+
+      const result = {
+        batchRequestId,
+        message: syncResult.message,
+        stockPolicy: "AVAILABLE_QUANTITY",
+        batchAccepted: true,
+        totalFetched: updates.length,
+        totalProcessed: isCompleted ? updates.length : 0,
+        totalFailed: 0,
+        items: updates.map((item) => ({
+          marketplaceVariantId: marketplaceVariantIds.get(item.barcode!),
+          sku: item.sku,
+          barcode: item.barcode,
+          quantity: item.quantity,
+        })),
+      };
+
+      const status = isCompleted ? "SUCCESS" : "RUNNING";
+
+      await prisma.syncJob.update({
+        where: { id: job.id },
+        data: {
+          status,
+          finishedAt: isCompleted ? new Date() : null,
+          totalFetched: result.totalFetched,
+          totalProcessed: result.totalProcessed,
+          totalFailed: 0,
+          result: result as unknown as Prisma.InputJsonValue,
+          lastError: null,
+        },
+      });
+
+      results.push({
+        jobId: job.id,
+        storeId,
+        status,
+        ...result,
+      });
+    } catch (error) {
+      const message =
+        error instanceof Error
+          ? error.message
+          : "Unknown automatic stock synchronization error";
+
+      await prisma.syncJob.update({
+        where: { id: job.id },
+        data: {
+          status: "FAILED",
+          finishedAt: new Date(),
+          totalFetched: storeListings.length,
+          totalProcessed: 0,
+          totalFailed: storeListings.length,
+          result: {
+            synchronizationError: message,
+            source: "CENTRAL_INVENTORY_AUTO_UPDATE",
+            variantId,
+          },
+          lastError: message.slice(0, 2000),
+        },
+      });
+
+      results.push({
+        jobId: job.id,
+        storeId,
+        status: "FAILED",
+        message,
+      });
+    }
+  }
+
+  return results;
 }

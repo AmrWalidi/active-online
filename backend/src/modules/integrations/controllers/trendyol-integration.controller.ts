@@ -14,6 +14,7 @@ import { retryFailedTrendyolOrders } from "./../services/trendyol/trendyol-order
 import { syncTrendyolProducts } from "./../services/trendyol/trendyol-product-sync.service";
 import { syncTrendyolStock } from "../services/trendyol/trendyol-stock-sync.service";
 import { checkTrendyolStockBatch } from "../services/trendyol/trendyol-stock-batch-status.service";
+import { importTrendyolStock } from "../services/trendyol/trendyol-stock-import.service";
 import { syncTrendyolPrices } from "../services/trendyol/trendyol-price-sync.service";
 import { publishTrendyolProduct } from "../services/trendyol/trendyol-product-publish.service";
 import { updateTrendyolListingStatus } from "../services/trendyol/trendyol-listing-status.service";
@@ -740,6 +741,68 @@ export async function syncTrendyolStockController(req: Request, res: Response) {
     return res.status(500).json({
       success: false,
       message: "Trendyol stock synchronization failed",
+      error: message,
+    });
+  }
+}
+
+export async function importTrendyolStockController(
+  req: Request,
+  res: Response,
+) {
+  try {
+    if (!req.user) {
+      return res.status(401).json({
+        success: false,
+        message: "Unauthorized",
+      });
+    }
+
+    const storeId = req.params.storeId;
+
+    if (typeof storeId !== "string" || !storeId.trim()) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid store ID",
+      });
+    }
+
+    const result = await importTrendyolStock({
+      organizationId: req.user.organizationId,
+      storeId,
+    });
+
+    return res.status(result.status === "SUCCESS" ? 200 : 207).json({
+      success: result.status === "SUCCESS",
+      message:
+        result.status === "SUCCESS"
+          ? "Trendyol stock imported successfully"
+          : "Stock import completed with failures",
+      data: result,
+    });
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : "Unknown stock import error";
+
+    if (message === "STORE_NOT_AVAILABLE") {
+      return res.status(404).json({
+        success: false,
+        message: "Active Trendyol store not found",
+      });
+    }
+
+    if (message === "MAIN_WAREHOUSE_NOT_FOUND") {
+      return res.status(409).json({
+        success: false,
+        message: "Main Warehouse not found for this organization",
+      });
+    }
+
+    console.error("Trendyol stock import failed:", message);
+
+    return res.status(500).json({
+      success: false,
+      message: "Trendyol stock import failed",
       error: message,
     });
   }

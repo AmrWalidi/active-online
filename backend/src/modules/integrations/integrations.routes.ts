@@ -7,6 +7,7 @@ import {
   retryFailedTrendyolOrdersController,
   syncTrendyolProductsController,
   syncTrendyolStockController,
+  importTrendyolStockController,
   checkTrendyolStockBatchController,
   syncTrendyolPricesController,
   publishTrendyolProductController,
@@ -134,6 +135,13 @@ router.post(
   authenticate,
   requirePermission("stores.manage"),
   syncTrendyolStockController,
+);
+
+router.post(
+  "/trendyol/stores/:storeId/stock-import",
+  authenticate,
+  requirePermission("stores.manage"),
+  importTrendyolStockController,
 );
 
 router.post(

@@ -4,12 +4,12 @@ import {
   saveTrendyolCredentials,
   deleteTrendyolCredentials,
   testTrendyolConnection,
-} from "../../services/integrationServices";
+} from "../../services/trendyolServices";
 
 import type {
   TrendyolCredentialsInput,
   TrendyolCredentialMetadata,
-} from "../../services/integrationServices";
+} from "../../services/trendyolServices";
 
 import "./TrendyolCredentialsPanel.css";
 

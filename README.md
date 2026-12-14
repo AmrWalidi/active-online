@@ -4,7 +4,7 @@ Active Online is a centralized e-commerce operations management system designed 
 
 The project is built with a React + TypeScript frontend, an Express + TypeScript backend, and PostgreSQL managed through Prisma.
 
-> **Project status:** This README describes the functionality and architecture established in the current project. Marketplace connectivity is still evolving: the project includes marketplace store records and a Trendyol webhook/order-import foundation, but a complete production-ready, two-way integration with every marketplace (including Hepsiburada, Shopify, Amazon, and Ozon) should not be assumed to be implemented yet.
+> **Project status:** Active Online includes a working marketplace integration framework and a Trendyol connector with mock-mode workflows for order import, product synchronization, stock import, stock synchronization, and synchronization-job tracking. Automatic Trendyol stock publishing is also connected to central inventory operations and has been verified in mock mode. Live behavior must still be validated with the company's real seller credentials. Other marketplace platforms are represented in the store model; do not assume their connectors are implemented.
 
 ---
 
@@ -16,7 +16,8 @@ The project is built with a React + TypeScript frontend, an Express + TypeScript
 - [Main modules](#main-modules)
 - [Architecture](#architecture)
 - [Authentication and authorization](#authentication-and-authorization)
-- [Marketplace integration model](#marketplace-integration-model)
+> - [Marketplace integration model](#marketplace-integration-model)
+- [Synchronization jobs and reliability](#synchronization-jobs-and-reliability)
 - [Order and production lifecycle](#order-and-production-lifecycle)
 - [Inventory and product management](#inventory-and-product-management)
 - [Notifications and activity tracking](#notifications-and-activity-tracking)
@@ -168,17 +169,17 @@ The backend enforces permissions. Hiding a button in the frontend is not a subst
 
 ### Stores and integrations
 
-A store represents a sales channel or marketplace store connected to an organization.
+A store represents a sales channel or marketplace seller account connected to an organization. The data model supports multiple seller accounts, including multiple accounts on the same marketplace.
 
-Store records can contain information such as:
+Store records can contain:
 
-- Store name.
-- Marketplace/platform.
-- External store identifier.
-- Store status.
+- Store name and marketplace/platform.
+- External seller/store identifier.
+- Connection status (for example, pending, active, or inactive).
 - Last synchronization information.
+- Associated marketplace credentials, listings, and synchronization jobs.
 
-The store module provides the foundation for connecting external marketplace seller accounts. API credentials should be handled securely by the backend and must never be exposed to the browser.
+Marketplace credentials are stored through the backend credential model and encrypted before persistence. Credentials must never be exposed to the browser or returned in API responses.
 
 ### Orders
 
@@ -199,32 +200,31 @@ Marketplace order imports should be idempotent: receiving the same external orde
 
 ### Products and variants
 
-Products are associated with a store, so a product record belongs to one store in the current design.
+Products are associated with a store in the current product model. The application uses a central product catalog as the internal source of product and variant information, while marketplace listings map those records to external marketplace products.
 
-Products can include information such as:
+Products can include:
 
-- Name and description.
-- Category.
-- Store association.
-- Active or blocked state, where supported by the current schema.
-- Variants with SKU, size, and color information.
+- Name, description, category, and store association.
+- Active and blocked state, including block reason and related audit information where supported.
+- Variants with SKU, barcode, size, color, and inventory relationships.
+- Marketplace listings and listing variants that map internal variants to external marketplace identifiers.
 
-The product management interface supports product filtering and management. Variant information is also used by inventory and order operations.
-
-**Local product blocking is not automatically the same as deactivating a marketplace listing.** A marketplace listing must be changed through that marketplace's API, where the relevant operation is supported.
+The product interface supports filtering and bulk block/unblock workflows. **Local product blocking is not automatically the same as deactivating an external marketplace listing.** External listing status changes must use a connector operation supported by that marketplace.
 
 ### Inventory and warehouses
 
-Inventory is tracked by product variant and warehouse.
+Inventory is tracked by product variant and warehouse. The application distinguishes available quantity from reserved quantity; available stock is calculated across the variant's warehouse inventory and excludes reserved units.
 
-The inventory workflow supports operations such as:
+The inventory workflow supports:
 
+- Receiving stock (inbound).
+- Reserving stock for an order.
+- Releasing a reservation.
+- Shipping reserved stock.
 - Viewing available and reserved quantities.
-- Receiving stock into a warehouse.
-- Tracking low-stock thresholds.
-- Associating stock with the relevant product variant.
+- Configuring and monitoring low-stock thresholds.
 
-Inventory availability should be checked when processing orders to avoid accepting more stock than is available.
+Inventory operations are committed to the central database first. For eligible quantity-changing operations, the application then triggers automatic Trendyol stock publishing for active Trendyol listings. Shipment reduces reserved stock but does not change available stock, so it does not trigger an available-quantity update.
 
 ### Production
 
@@ -348,7 +348,7 @@ Typical response meanings:
 
 ## Marketplace integration model
 
-The long-term integration design separates internal business logic from marketplace-specific API logic.
+The integration architecture separates internal business logic from marketplace-specific API logic through a connector interface and connector factory. The current implementation includes a real Trendyol connector and a mock Trendyol connector for development and controlled testing.
 
 ```text
 Active Online modules
@@ -367,9 +367,9 @@ Trendyol API           Hepsiburada API
 
 ### Connections
 
-Each marketplace seller account should have its own connection record. A connection identifies the platform and seller account and stores the credentials or tokens required by that platform.
+Each marketplace seller account has its own store connection. Multiple accounts for the same platform are supported. A connection identifies the organization, platform, and external seller account.
 
-Credentials must be encrypted at rest and must only be accessible to trusted backend code.
+Marketplace credentials are stored in the backend and encrypted at rest. Credential encryption has been tested for randomized encryption output and tamper detection. Secrets must only be accessible to trusted backend code.
 
 ### External entity mapping
 
@@ -387,33 +387,64 @@ Internal product ID:  local-product-123
 
 Mappings may be needed for products, variants, orders, and listings. A local product may have different external identifiers on different marketplaces.
 
+### Implemented Trendyol workflows
+
+The Trendyol integration currently includes these application workflows:
+
+- Import marketplace orders into Active Online, with external identifiers and duplicate protection.
+- Synchronize marketplace products into the local catalog/listing model.
+- Import stock information from Trendyol.
+- Publish central available stock to eligible Trendyol listing variants.
+- Receive Trendyol order webhook events when webhook authentication is configured.
+- Track integration operations through synchronization jobs.
+
+The real connector and mock connector are separate. Mock mode allows the workflows to be exercised without real seller credentials. A successful mock test does not prove that the live seller account, API permissions, or current Trendyol endpoints are working.
+
 ### Incoming synchronization
 
-Incoming data can arrive through webhooks or scheduled API polling:
+Incoming data can arrive through webhooks or API requests:
 
 1. Receive an external event or retrieve external records.
 2. Verify the source and validate the payload.
 3. Identify the organization and connected store.
-4. Map external identifiers to internal records.
+4. Map external identifiers and SKUs/barcodes to internal records.
 5. Check for duplicate events or orders.
 6. Convert external data into the application's internal model.
 7. Save the data and record the synchronization result.
 
 ### Outgoing synchronization
 
-When an employee changes data in Active Online:
+For central stock publishing:
 
-1. Save the internal change.
-2. Create a synchronization task.
-3. Resolve the relevant store connection and external mapping.
-4. Convert the internal data into the marketplace's request format.
-5. Send the API request.
-6. Process the marketplace response.
-7. Record success or failure and retry eligible failures.
+1. Commit the inventory operation in Active Online.
+2. Find active Trendyol stores and active listings mapped to the changed variant.
+3. Calculate the variant's available quantity across warehouses.
+4. Submit the quantity through the appropriate Trendyol connector.
+5. Record the result in a synchronization job.
+6. For asynchronous marketplace batches, poll the batch status and update the listing-variant quantity after successful confirmation.
 
-Background jobs, retries, idempotency, rate-limit handling, and periodic reconciliation are important for reliable synchronization.
+An external synchronization failure does not roll back an already committed central inventory operation. The failure is recorded for investigation. Do not assume every failed automatic job is automatically retried unless a retry mechanism is explicitly configured.
 
-**Current implementation note:** The project has a Trendyol webhook/order-import foundation and marketplace-related store/order structures. Verify the current source code and marketplace credentials before treating any specific outgoing operation or second-marketplace connector as implemented.
+---
+
+## Synchronization jobs and reliability
+
+Marketplace operations are represented by `SyncJob` records. A job records its store, operation, status, request payload/result, counters, attempt limits, timestamps, and last error.
+
+Supported operation types in the current data model include:
+
+- `IMPORT_ORDERS`
+- `SYNC_PRODUCTS`
+- `SYNC_STOCK`
+- `SYNC_PRICES`
+- `PUBLISH_PRODUCT`
+- `UPDATE_LISTING_STATUS`
+- `UPDATE_ORDER_STATUS`
+- `FULL_SYNC`
+
+Job statuses include `PENDING`, `RUNNING`, `SUCCESS`, and `FAILED`. Retry handling is available for eligible failed jobs subject to the configured attempt limit. Stock batch status polling is used to confirm asynchronous stock updates before the local marketplace-listing quantity is treated as updated.
+
+Synchronization jobs provide operational traceability; they do not by themselves guarantee durable queue processing, automatic retry of every failure, or production-grade reconciliation.
 
 ---
 
@@ -459,13 +490,18 @@ The current product model associates each product with one store. Product varian
 
 Inventory is associated with variants and warehouses, allowing the application to calculate stock availability.
 
-When implementing marketplace stock synchronization, the integration layer should:
+The current automatic Trendyol stock workflow is triggered after eligible central inventory operations:
 
-- Identify the correct external listing and variant.
-- Calculate the quantity that should be published.
-- Respect marketplace-specific stock rules.
-- Send the update through the relevant connector.
-- Track whether the marketplace accepted the update.
+| Inventory operation | Available quantity | Automatic Trendyol stock publish |
+|---|---|---|
+| Inbound | Increases | Yes |
+| Reservation | Decreases | Yes |
+| Release | Increases | Yes |
+| Shipment | Unchanged (reserved quantity decreases) | No |
+
+The service targets active Trendyol stores and active listings mapped to the changed variant. It calculates available stock across warehouses and records the publishing result in a `SYNC_STOCK` job. Mock-mode tests have verified inbound, reservation, release, and shipment behavior.
+
+For manual full-store synchronization, the manual stock-sync workflow remains useful for initial synchronization, reconciliation, and recovery. Automatic inventory-triggered publishing handles routine changes to an individual variant. Stock import is a separate inbound workflow from Trendyol to Active Online.
 
 Do not assume that a local `isBlocked` flag automatically blocks sales on an external marketplace. Local order validation and marketplace listing availability should be modelled as separate concerns.
 
@@ -596,7 +632,9 @@ The exact scripts and environment variable names should be confirmed from the tw
 
 Do not commit `.env` files or real credentials to version control.
 
-The backend is known to use `DATABASE_URL` for Prisma and `MARKETPLACE_WEBHOOK_SECRET` in the Trendyol webhook flow. Other variable names depend on the current implementation.
+The backend uses `DATABASE_URL` for Prisma and `MARKETPLACE_WEBHOOK_SECRET` in the Trendyol webhook flow. Marketplace mock-mode behavior is controlled by `MARKETPLACE_MOCK_MODE`; keep mock mode enabled for development/demo testing when real seller credentials are not configured. The application rejects mock marketplace mode when `NODE_ENV=production`.
+
+Other credential/configuration variable names depend on the current implementation. Prefer the application's secure credential-management flow for seller credentials rather than placing secrets in source code or frontend configuration.
 
 Example placeholders:
 
@@ -645,15 +683,19 @@ Before considering a feature complete, verify both successful and failure scenar
 Suggested checks:
 
 - A user cannot read another organization's records.
-- A user without the required permission receives `403`.
-- Unauthenticated requests receive `401`.
+- A user without the required permission receives `403`; unauthenticated requests receive `401`.
 - Duplicate marketplace order events do not create duplicate orders.
-- Invalid product or order input is rejected.
+- Product synchronization maps external products/variants to the intended internal records.
 - Inventory cannot be reduced below allowed availability.
-- Employees can update only production stages assigned to them, unless they have management permissions.
-- Failed marketplace requests are logged and can be retried safely.
-- A failed external synchronization does not silently appear as successful.
+- Inbound, reservation, release, and shipment produce the expected available/reserved quantities.
+- Inbound, reservation, and release trigger the expected automatic Trendyol stock job; shipment does not.
+- Mock stock publishing updates the mapped marketplace listing variant quantity.
+- Asynchronous stock batch status is checked before confirming the marketplace listing quantity.
+- Failed marketplace requests are visible as failed jobs and do not silently appear successful.
+- Retry attempts respect the job's configured attempt limit.
 - Frontend build and backend TypeScript checks pass.
+
+**Verification status:** The automatic Trendyol inventory-triggered stock workflow has passed mock-mode tests for inbound, reservation, release, and shipment. Live Trendyol authentication and synchronization still require validation with the company's seller account.
 
 Use the test scripts and lint/build commands defined in the project's `package.json` files.
 
@@ -678,18 +720,16 @@ Use the test scripts and lint/build commands defined in the project's `package.j
 
 ## Planned improvements
 
-The following are natural next steps for the platform. Their presence in this list does not mean they are already implemented:
+The following are remaining or future improvements. Their presence in this list does not mean they are already implemented:
 
-- Complete seller-account connection and credential management.
-- Reusable marketplace connector interface and connector factory.
-- External mappings for products, variants, orders, and listings.
-- Hepsiburada connector.
-- Full outgoing product, price, and stock synchronization.
-- Marketplace listing activation/deactivation where supported.
-- Background synchronization queue and retry policies.
-- Periodic reconciliation between local and marketplace data.
-- Synchronization monitoring and error-resolution interface.
-- Automated tests for marketplace adapters and webhook processing.
+- Validate the real Trendyol seller credentials, permissions, environment, and API endpoint compatibility.
+- Complete end-to-end live tests for order import, product synchronization, stock import, and stock publishing.
+- Confirm the current Trendyol API versions used by each real connector endpoint.
+- Expand marketplace connectors for Hepsiburada, Shopify, Amazon, and Ozon.
+- Implement or enable additional outgoing operations (such as price updates, product publishing, and listing status changes) for platforms whose APIs and connector capabilities support them.
+- Strengthen durable background processing, concurrency control, automatic retry policies, and periodic reconciliation.
+- Improve synchronization monitoring and error-resolution tooling.
+- Add broader automated integration tests and production deployment/monitoring configuration.
 
 ---
 

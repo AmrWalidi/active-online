@@ -273,12 +273,11 @@ export default function StoresPage({
               </div>
 
               <div className="store-form-group">
-                <label htmlFor="external-store-id">
-                  External Store ID (Optional)
-                </label>
+                <label htmlFor="external-store-id">External Store ID</label>
                 <input
                   id="external-store-id"
                   type="text"
+                  required
                   maxLength={150}
                   value={formData.externalStoreId ?? ""}
                   onChange={(event) =>
